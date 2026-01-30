@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+
+{% block content %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<style>
+  .select-container{margin-bottom:1.5rem}
+  .select-container .form-select{border-radius:.5rem;box-shadow:0 2px 5px rgba(0,0,0,.1)}
+  .card-grid{margin-top:2rem}
+  .card-grid .card{border-radius:.75rem}
+  .summary-row{margin-bottom:1.5rem}
+</style>
+
+<div class="container mt-5">
+  {% if is_admin %}
+    <div class="mb-4">
+    {% if session['user_permissions'].get('Add Inventory', 'NO') == 'YES' %}
+      <a href="{{ url_for('inventory') }}" class="btn btn-primary btn-sm">Agregar Activos al Inventario</a>
+      <a href="{{ url_for('static', filename='plantillas/Plantilla Inventario.xlsx') }}" class="btn btn-primary btn-sm" download>
+        Descargar Plantilla Excel
+      </a>
+    {% endif %}
+    </div>
+  {% endif %}
+
+  <h2 class="text-center mb-4">Listado de Inventario</h2>
+
+  <!-- summary -->
+  <div class="row summary-row align-items-center g-2">
+    <div class="col-md-2 col-6"><h6>Total: <span id="total-assets">0</span></h6></div>
+    <div class="col-md-2 col-6"><h6>Disponible: <span id="total-disp">0</span></h6></div>
+    <div class="col-md-2 col-6"><h6>Separado: <span id="total-sep">0</span></h6></div>
+    <div class="col-md-2 col-6"><h6>Vendido: <span id="total-vend">0</span></h6></div>
+    <div class="col-md-4 text-md-end text-center">
+      <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#overallModal">Ver Resumen</button>
+    </div>
+  </div>
+
+  <!-- filters -->
+  <div class="row select-container">
+    <div class="col-md-4 mb-2">
+      <select id="category-select" class="form-select">
+        <option value="">Seleccione Proyecto</option>
+        {% for category in grouped_assets.keys() %}
+          <option value="{{ category|escape }}">{{ category }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4 mb-2">
+      <select id="subcategory-select" class="form-select" disabled>
+        <option value="">Seleccione Manzana</option>
+      </select>
+    </div>
+    <div class="col-md-4 mb-2">
+      <select id="subsubcategory-select" class="form-select" disabled>
+        <option value="">Seleccione Calle</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- cards container -->
+  <div id="cards-container" class="row card-grid"></div>
+</div>
+
+<!-- overall modal -->
+<div class="modal fade" id="overallModal" tabindex="-1" aria-labelledby="overallModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="overallModalLabel">Resumen General de Activos</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="overallModalBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- JS: pass python data to JS -->
+<script>
+var groupedAssets = {
+{% for category, subs in grouped_assets.items() %}
+  "{{ category|escape }}": {
+  {% for subcat, subsubs in subs.items() %}
+    "{{ subcat|escape }}": {
+    {% for subsub, items in subsubs.items() %}
+      "{{ subsub|escape }}": [
+      {% for itm in items %}
+        {
+          "id": {{ itm.asset.id }},
+          "category": "{{ itm.asset.category|escape }}",
+          "sub_category": "{{ itm.asset.sub_category|escape }}",
+          "sub_sub_category": "{{ itm.asset.sub_sub_category|escape }}",
+          "address": "{{ itm.asset.address|escape }}",
+          "area": {{ itm.asset.area }},
+          "price_per_meter": {{ itm.asset.price_per_meter }},
+          "interest_rate": {{ itm.asset.interest_rate if itm.asset.interest_rate is not none else "null" }},
+          "interest_free_offer": {{ "true" if itm.asset.interest_free_offer else "false" }},
+          "offer_months": {{ itm.asset.offer_months if itm.asset.offer_months is not none else "null" }},
+          "owner_id": {{ itm.asset.owner_id if itm.asset.owner_id is not none else "null" }},
+          "owner_name": "{{ itm.owner_name|escape }}",
+          "agent_name": "{{ itm.agent_name|escape }}",
+          "brokerage": "{{ itm.brokerage|escape }}",
+          "status_flag": "{{ itm.status_flag }}"
+        }{% if not loop.last %},{% endif %}
+      {% endfor %}
+      ]{% if not loop.last %},{% endif %}
+    {% endfor %}
+    }{% if not loop.last %},{% endif %}
+  {% endfor %}
+  }{% if not loop.last %},{% endif %}
+{% endfor %}
+};
+</script>
+
+<!-- main logic -->
+<script>
+// compute totals for the top counters and the modal
+function computeTotals(tree){
+  const overall = {tot:0, disp:0, sep:0, vend:0, breakdown:{}};
+  for(const cat in tree){
+    const catObj = {tot:0, disp:0, sep:0, vend:0, subs:{}};
+    for(const sub in tree[cat]){
+      const subObj = {tot:0, disp:0, sep:0, vend:0, streets:{}};
+      for(const st in tree[cat][sub]){
+        const stObj = {tot:0, disp:0, sep:0, vend:0};
+        tree[cat][sub][st].forEach(a=>{
+          stObj.tot++; catObj.tot++; overall.tot++;
+          switch(a.status_flag){
+            case "Disponible":
+              stObj.disp++; catObj.disp++; overall.disp++;
+              break;
+            case "Separado":
+              stObj.sep++; catObj.sep++; overall.sep++;
+              break;
+            case "Vendido":
+              stObj.vend++; catObj.vend++; overall.vend++;
+              break;
+          }
+        });
+        subObj.streets[st] = stObj;
+        subObj.disp += stObj.disp;
+        subObj.sep  += stObj.sep;
+        subObj.vend += stObj.vend;
+        subObj.tot  += stObj.tot;
+      }
+      catObj.subs[sub] = subObj;
+    }
+    overall.breakdown[cat] = catObj;
+  }
+  return overall;
+}
+
+const totals = computeTotals(groupedAssets);
+document.getElementById("total-assets").textContent = totals.tot;
+document.getElementById("total-disp").textContent   = totals.disp;
+document.getElementById("total-sep").textContent    = totals.sep;
+document.getElementById("total-vend").textContent   = totals.vend;
+
+// build modal html
+function buildOverallHTML(bd){
+  let html = "";
+  for(const cat in bd){
+    const c = bd[cat];
+    html +=
+      '<div class="card mb-3">' +
+        '<div class="card-header">' +
+          '<strong>' + cat + '</strong> ' +
+          ' Total ' + c.tot + ' / ' +
+          '<span style="color:green">Disp ' + c.disp + '</span> / ' +
+          '<span style="color:orange">Sep ' + c.sep + '</span> / ' +
+          '<span style="color:red">Vend ' + c.vend + '</span>' +
+        '</div>' +
+        '<div class="card-body"><div class="table-responsive">' +
+          '<table class="table table-bordered table-striped mb-0">' +
+            '<thead><tr><th>Manzana</th><th>Calle</th><th>Total</th>' +
+                   '<th>Disponible</th><th>Separado</th><th>Vendido</th></tr></thead>' +
+            '<tbody>';
+    for(const sub in c.subs){
+      for(const st in c.subs[sub].streets){
+        const s = c.subs[sub].streets[st];
+        html +=
+          '<tr>' +
+            '<td>' + sub + '</td>' +
+            '<td>' + st + '</td>' +
+            '<td>' + s.tot + '</td>' +
+            '<td style="color:green">' + s.disp + '</td>' +
+            '<td style="color:orange">' + s.sep + '</td>' +
+            '<td style="color:red">' + s.vend + '</td>' +
+          '</tr>';
+      }
+    }
+    html += '</tbody></table></div></div></div>';
+  }
+  document.getElementById("overallModalBody").innerHTML = html;
+}
+buildOverallHTML(totals.breakdown);
+
+// selects and cards
+const selCat = document.getElementById("category-select");
+const selSub = document.getElementById("subcategory-select");
+const selSt  = document.getElementById("subsubcategory-select");
+const cards  = document.getElementById("cards-container");
+
+// numeric-aware sort (1,2,3,10,11,21)
+function smartSort(arr) {
+  return arr.slice().sort((a, b) => {
+    const na = Number(a);
+    const nb = Number(b);
+    const aIsNum = !isNaN(na) && /^\d+(\.\d+)?$/.test(a.trim());
+    const bIsNum = !isNaN(nb) && /^\d+(\.\d+)?$/.test(b.trim());
+    if (aIsNum && bIsNum) {
+      return na - nb;
+    }
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  });
+}
+
+selCat.addEventListener("change", function(e){
+  selSub.innerHTML = '<option value="">Seleccione Manzana</option>';
+  selSt.innerHTML  = '<option value="">Seleccione Calle</option>';
+  cards.innerHTML  = "";
+  selSub.disabled  = true;
+  selSt.disabled   = true;
+
+  const cat = e.target.value;
+  if (!cat) return;
+
+  const subKeys = smartSort(Object.keys(groupedAssets[cat]));
+  subKeys.forEach(function(sc){
+    selSub.insertAdjacentHTML("beforeend", '<option value="' + sc + '">' + sc + '</option>');
+  });
+  if (subKeys.length > 0) {
+    selSub.disabled = false;
+  }
+});
+
+selSub.addEventListener("change", function(e){
+  selSt.innerHTML = '<option value="">Seleccione Calle</option>';
+  cards.innerHTML = "";
+  selSt.disabled  = true;
+
+  const cat = selCat.value;
+  const sub = e.target.value;
+  if (!sub) return;
+
+  const stKeys = smartSort(Object.keys(groupedAssets[cat][sub]));
+  stKeys.forEach(function(st){
+    selSt.insertAdjacentHTML("beforeend", '<option value="' + st + '">' + st + '</option>');
+  });
+  if (stKeys.length > 0) {
+    selSt.disabled = false;
+  }
+});
+
+selSt.addEventListener("change", function(e){
+  cards.innerHTML = "";
+
+  const cat = selCat.value;
+  const sub = selSub.value;
+  const st  = e.target.value;
+  if (!st) return;
+
+  const list = groupedAssets[cat][sub][st];
+  if (!list.length) {
+    cards.innerHTML = '<div class="col-12 text-center text-muted">Sin activos.</div>';
+    return;
+  }
+
+  list.forEach(function(a){
+    const status = a.status_flag;
+    let color = "green";
+    let border = "border-success";
+    if (status === "Separado") {
+      color = "orange";
+      border = "border-warning";
+    }
+    if (status === "Vendido") {
+      color = "red";
+      border = "border-danger";
+    }
+
+    const owner = a.owner_name || "-";
+    const agent = a.agent_name || "-";
+    const firm  = a.brokerage || "-";
+
+    cards.insertAdjacentHTML(
+      "beforeend",
+      '<div class="col-md-3 col-sm-6 mt-3">' +
+        '<div class="card shadow-sm h-100 ' + border + '" style="border-width:3px">' +
+          '<div class="card-body" style="font-size:.8rem">' +
+            '<div class="text-center fw-bold" style="color:' + color + '">' + status + '</div>' +
+            '<div class="text-center" style="font-size:.75rem"><strong>Cliente:</strong> ' + owner + '</div>' +
+            '<div class="text-center" style="font-size:.75rem"><strong>Correduria:</strong> ' + firm + '</div>' +
+            '<div class="text-center" style="font-size:.75rem"><strong>Agente:</strong> ' + agent + '</div>' +
+            '<hr class="my-2">' +
+            '<h5 class="card-title text-center" style="font-size:1rem">Unidad ' + a.address + '</h5>' +
+            '<hr class="my-2">' +
+            '<ul class="list-unstyled mb-2">' +
+              '<li><strong>&Aacute;rea:</strong> ' + a.area + ' m2</li>' +
+              '<li><strong>Precio/m:</strong> $' + a.price_per_meter + '</li>' +
+              '<li><strong>Inter&eacute;s:</strong> ' + (a.interest_rate !== null ? a.interest_rate + '%' : 'N/D') + '</li>' +
+              '<li><strong>Sin inter&eacute;s:</strong> ' + (a.interest_free_offer ? 'Si' : 'No') + '</li>' +
+              '<li><strong>Meses de oferta:</strong> ' + (a.offer_months !== null ? a.offer_months : 'N/D') + '</li>' +
+            '</ul>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  });
+});
+</script>
+{% endblock %}

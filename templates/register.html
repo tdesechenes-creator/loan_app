@@ -1,0 +1,395 @@
+{% extends "base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<style>
+  body {
+    background: #f8f9fa;
+    margin: 0;
+    padding: 0;
+  }
+  .container-position-relative {
+    position: relative;
+  }
+  .card-container {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .15);
+    padding: 2rem;
+    margin: 1rem auto;
+    max-width: 700px;
+  }
+  .card-container h2 {
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+  .card-container .form-control,
+  .card-container .form-select {
+    margin-bottom: 1rem;
+    font-size: .95rem;
+  }
+  .card-container button {
+    width: 100%;
+    padding: .75rem;
+    font-size: 1rem;
+    border: none;
+    border-radius: 5px;
+    background: #5d6d7e;
+    color: #fff;
+    cursor: pointer;
+  }
+  .card-container button:hover {
+    background: #2c3e50;
+  }
+  .phone-input.border-danger {
+    border-color: #dc3545 !important;
+  }
+  .input-group-select {
+    flex: 0 0 30%;
+    max-width: 30%;
+  }
+  .input-group-input {
+    flex: 0 0 70%;
+    max-width: 70%;
+  }
+  .section-title {
+    border-bottom: 1px solid #dee2e6;
+    margin-bottom: .75rem;
+    padding-bottom: .25rem;
+    font-weight: 500;
+  }
+</style>
+
+<div class="container mt-5 container-position-relative">
+  <div class="row mb-3">
+    <div class="col">
+      <a href="{{ url_for('system_users_list') }}" class="btn btn-primary btn-sm">Ver Agentes del Sistema</a>
+
+{% if (g.user_type or '') != 'Broker' %}
+  <a href="{{ url_for('admin_legal_users') }}" class="btn btn-primary btn-sm">
+    Notificaciones y Permisos
+  </a>
+{% endif %}
+
+    </div>
+  </div>
+
+  <ul class="nav nav-tabs" id="registrationTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="users-tab" data-bs-toggle="tab" data-bs-target="#users" type="button" role="tab" aria-controls="users" aria-selected="true">
+        Usuarios
+      </button>
+    </li>
+
+    {% if show_broker_tab %}
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="companies-tab" data-bs-toggle="tab" data-bs-target="#companies" type="button" role="tab" aria-controls="companies" aria-selected="false">
+        Empresas Corredoras
+      </button>
+    </li>
+    {% endif %}
+  </ul>
+
+  <div class="tab-content" id="registrationTabsContent">
+    {# ------------------------- USERS TAB ------------------------- #}
+    {% if show_agent_tab %}
+    <div class="tab-pane fade show active" id="users" role="tabpanel" aria-labelledby="users-tab">
+      <div class="card-container">
+        <h2>Crear Usuario Agente</h2>
+
+        <form id="registerForm" method="POST" action="{{ url_for('register') }}" novalidate onsubmit="return validateForm()">
+          <div class="row">
+            <div class="col-md-6">
+              <input class="form-control" name="name" placeholder="Nombre Completo" required>
+            </div>
+            <div class="col-md-6">
+              <input class="form-control" name="email" placeholder="Correo Electr&oacute;nico" type="email" required>
+            </div>
+          </div>
+
+          {% if is_admin %}
+          <div class="row">
+            <div class="col-md-12">
+              <label class="form-label" for="user_type">Tipo de Usuario</label>
+              <select id="user_type" name="type" class="form-select" onchange="toggleCompanyField()">
+                <option value="Admin">Administrador</option>
+                <option value="Legal">Legal</option>
+                <option value="Broker">Corredor</option>
+                <option value="Billing">Facturaci&oacute;n</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="broker_company" class="row" style="display: none;">
+            <div class="col-md-12">
+              <label class="form-label" for="firm_name">Empresa Asociada</label>
+              <select id="firm_name" name="firm_name" class="form-select">
+                <option value="">-- Seleccionar Empresa --</option>
+                {% for company in broker_companies %}
+                  <option value="{{ company.id }}">{{ company.company_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          {% else %}
+            <input type="hidden" name="type" value="Broker">
+            <input type="hidden" name="firm_name" value="{{ current_company_id }}">
+          {% endif %}
+
+          <div class="row">
+            <div class="col-md-6">
+              <input class="form-control" name="password" type="password" placeholder="Crear Contrase&ntilde;a" required>
+            </div>
+            <div class="col-md-6">
+              <div class="input-group input-group-sm">
+                <select class="form-select input-group-select" id="phone_country_code" onchange="updatePhoneInput('phone')">
+                  <option value="+1" selected>+1</option>
+                  <option value="+">+</option>
+                </select>
+                <input class="form-control phone-input input-group-input" id="phone" name="phone" placeholder="Tel&eacute;fono">
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6">
+              <div class="input-group input-group-sm">
+                <select class="form-select input-group-select" id="mobile_country_code" onchange="updatePhoneInput('mobile')">
+                  <option value="+1" selected>+1</option>
+                  <option value="+">+</option>
+                </select>
+                <input class="form-control phone-input input-group-input" id="mobile" name="mobile" placeholder="Celular">
+              </div>
+            </div>
+            <div class="col-md-6">
+              <input class="form-control" id="id_number" name="id_number" placeholder="C&eacute;dula o Pasaporte" maxlength="11" oninput="formatIdNumber(this)">
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6">
+              <input class="form-control" name="address" placeholder="Direcci&oacute;n">
+            </div>
+            <div class="col-md-6">
+              <input class="form-control" name="city" placeholder="Ciudad">
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6">
+              <input class="form-control" name="province_state" placeholder="Provincia/Estado">
+            </div>
+            <div class="col-md-6">
+              <input class="form-control" name="zip_postal" placeholder="C&oacute;digo Postal">
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col-md-6">
+              <button type="submit" class="btn btn-primary">Agregar Usuario del Sistema</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    {# ----------------------- COMPANIES TAB (Admin) ----------------------- #}
+    {% if show_broker_tab %}
+      <div class="tab-pane fade" id="companies" role="tabpanel" aria-labelledby="companies-tab">
+        <div class="card-container">
+          <h2>Crear Empresa Corredora</h2>
+          <form id="addBrokerForm" method="POST" action="{{ url_for('add_broker_company') }}">
+            <div class="container-fluid">
+              <div class="row">
+                <div class="col-md-6">
+                  <label class="form-label" for="forma">Forma</label>
+                  <select id="forma" name="forma" class="form-select mb-3" required>
+                    <option value="">-- Seleccionar --</option>
+                    <option value="Independente">Independiente</option>
+                    <option value="Juridica">Jur&iacute;dica</option>
+                  </select>
+
+                  <h5 class="section-title">Informaci&oacute;n de la Empresa</h5>
+                  <label class="form-label" for="company_name">Nombre de la Empresa</label>
+                  <input class="form-control mb-3" id="company_name" name="company_name" required>
+                  <label class="form-label" for="company_tax_id">RNC / ID Fiscal</label>
+                  <input class="form-control mb-3" id="company_tax_id" name="company_tax_id">
+                  <label class="form-label" for="company_reg_number">N&uacute;mero de Registro Mercantil</label>
+                  <input class="form-control mb-3" id="company_reg_number" name="company_reg_number">
+                  <label class="form-label" for="company_phone">Tel&eacute;fono de la Empresa</label>
+                  <div class="input-group input-group-sm mb-3">
+                    <select class="form-select input-group-select" id="company_phone_country_code" onchange="updatePhoneInput('company_phone')">
+                      <option value="+1" selected>+1</option>
+                      <option value="+">+</option>
+                    </select>
+                    <input class="form-control phone-input input-group-input" id="company_phone" name="company_phone" placeholder="Tel&eacute;fono">
+                  </div>
+                  <label class="form-label" for="company_address">Direcci&oacute;n</label>
+                  <input class="form-control mb-3" id="company_address" name="company_address">
+                  <div class="row">
+                    <div class="col"><label class="form-label" for="company_city">Ciudad</label><input class="form-control" id="company_city" name="company_city"></div>
+                    <div class="col"><label class="form-label" for="company_state">Estado</label><input class="form-control" id="company_state" name="company_state"></div>
+                  </div>
+                  <div class="row mt-2">
+                    <div class="col"><label class="form-label" for="company_zip">C&oacute;digo Postal</label><input class="form-control" id="company_zip" name="company_zip"></div>
+                    <div class="col"><label class="form-label" for="company_country">Pa&iacute;s</label><input class="form-control" id="company_country" name="company_country"></div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <h5 class="section-title">Informaci&oacute;n de Contacto</h5>
+                  <label class="form-label" for="company_contact_name">Nombre del Contacto</label>
+                  <input class="form-control mb-3" id="company_contact_name" name="company_contact_name">
+                  <label class="form-label" for="company_contact_phone">Tel&eacute;fono de Contacto</label>
+                  <div class="input-group input-group-sm mb-3">
+                    <select class="form-select input-group-select" id="company_contact_phone_country_code" onchange="updatePhoneInput('company_contact_phone')">
+                      <option value="+1" selected>+1</option>
+                      <option value="+">+</option>
+                    </select>
+                    <input class="form-control phone-input input-group-input" id="company_contact_phone" name="company_contact_phone" placeholder="Tel&eacute;fono de Contacto">
+                  </div>
+                  <label class="form-label" for="company_contact_mobile">Celular de Contacto</label>
+                  <div class="input-group input-group-sm mb-3">
+                    <select class="form-select input-group-select" id="company_contact_mobile_country_code" onchange="updatePhoneInput('company_contact_mobile')">
+                      <option value="+1" selected>+1</option>
+                      <option value="+">+</option>
+                    </select>
+                    <input class="form-control phone-input input-group-input" id="company_contact_mobile" name="company_contact_mobile" placeholder="Celular de Contacto">
+                  </div>
+                  <label class="form-label" for="company_contact_email">Correo de Contacto</label>
+                  <input class="form-control mb-3" id="company_contact_email" name="company_contact_email" type="email">
+                  <h5 class="section-title mt-4">Comisi&oacute;n y Activos</h5>
+                  <div class="row">
+                    <div class="col">
+                      <label class="form-label" for="commission_rate">Comisi&oacute;n %</label>
+                      <input class="form-control" id="commission_rate" name="commission_rate" type="number" step="0.01">
+                    </div>
+                    <div class="col">
+                      <label class="form-label" for="assets_to_increase">Activos a Incrementar</label>
+                      <input class="form-control" id="assets_to_increase" name="assets_to_increase" type="number">
+                    </div>
+                    <div class="col">
+                      <label class="form-label" for="commission_rate_after_increase">Comisi&oacute;n Despu&eacute;s %</label>
+                      <input class="form-control" id="commission_rate_after_increase" name="commission_rate_after_increase" type="number" step="0.01">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3">
+              <button class="btn btn-primary" type="submit">Crear Empresa Corredora</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{# ======================== PHONE / ID SCRIPT ======================== #}
+<script>
+/* -------- helper that (re)attaches the correct formatter -------- */
+function updatePhoneInput(id){
+  const cc=document.getElementById(id+"_country_code");
+  const input=document.getElementById(id);
+  if(!cc||!input) return;
+
+  /* remove every existing listener by cloning node */
+  const cloned=input.cloneNode(true);
+  input.parentNode.replaceChild(cloned,input);
+
+  if(cc.value==="+1"){
+      cloned.addEventListener('input',formatPhoneNumber);
+      cloned.placeholder = (id.includes('contact')?'Contacto ':'') + (id.includes('mobile')?'Celular':'Tel&eacute;fono');
+  }else{
+      cloned.addEventListener('input',restrictIntlInput);
+      cloned.placeholder = (id.includes('contact')?'Contacto ':'') + (id.includes('mobile')?'Celular':'Tel&eacute;fono');
+  }
+}
+
+/* US/DR formatter -> (xxx) xxx-xxxx  (exactly 10 local digits) */
+function formatPhoneNumber(evt){
+  let d=evt.target.value.replace(/\D/g,'');
+
+  if(d.length>11) d=d.slice(0,11);
+  if(d.length===11 && d.startsWith('1')) d=d.slice(1);
+  if(d.length>10) d=d.slice(0,10);
+
+  if(d.length>6){
+      evt.target.value=`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`;
+  }else if(d.length>3){
+      evt.target.value=`(${d.slice(0,3)}) ${d.slice(3)}`;
+  }else if(d.length>0){
+      evt.target.value=`(${d}`;
+  }else{
+      evt.target.value='';
+  }
+  evt.target.classList.toggle('border-danger', d.length>0 && d.length<10);
+}
+
+/* generic numeric-only for non-+1 country codes */
+function restrictIntlInput(evt){
+  evt.target.value = evt.target.value.replace(/[^0-9]/g,'');
+}
+
+/* cedula/passport helper */
+function formatIdNumber(inp){
+  let v=inp.value.replace(/\D/g,'');
+  if(v.length>11) v=v.slice(0,11);
+  inp.value = v.length===11 ? `${v.slice(0,3)}-${v.slice(3,10)}-${v.slice(10)}` : v;
+}
+
+/* on-submit validation */
+function validateForm(){
+  let ok=true;
+  ['mobile','phone'].forEach(id=>{
+    const el=document.getElementById(id);
+    const code=document.getElementById(id+'_country_code').value;
+    if(!el) return;
+    const digits=el.value.replace(/\D/g,'');
+    if(code==='+1' && digits && digits.length!==10){
+        alert(`El campo '${id}' debe contener exactamente 10 d&iacute;gitos (sin el 1 inicial).`);
+        ok=false;
+    }
+  });
+  return ok;
+}
+
+/* append hidden fields with raw digits prefixed by CC */
+document.getElementById('registerForm').addEventListener('submit',function(e){
+  if(!validateForm()){e.preventDefault();return;}
+  ['mobile','phone'].forEach(id=>{
+    const el=document.getElementById(id);
+    const cc=document.getElementById(id+'_country_code').value;
+    if(el){
+      const raw=el.value.replace(/\D/g,'');
+      if(raw){
+        const hidden=document.createElement('input');
+        hidden.type='hidden';hidden.name=id;hidden.value=cc+raw;
+        this.appendChild(hidden);
+      }
+    }
+  });
+});
+
+/* initial attach for every phone field on page load */
+document.addEventListener('DOMContentLoaded',()=>{
+  ['phone','mobile','company_phone','company_contact_phone','company_contact_mobile']
+    .forEach(updatePhoneInput);
+});
+
+/* Show Associated Company dropdown based on user type */
+function toggleCompanyField() {
+  var userType = document.getElementById('user_type').value;
+  var brokerCompanyDiv = document.getElementById('broker_company');
+  if (userType === 'Broker') {
+    brokerCompanyDiv.style.display = 'block';
+  } else {
+    brokerCompanyDiv.style.display = 'none';
+  }
+}
+</script>
+{% endblock %}

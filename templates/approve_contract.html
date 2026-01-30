@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Aprobar Borrador de Contrato</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Bootstrap CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f8f9fa;
+      color: #333;
+    }
+    .card-custom {
+      max-width: 700px;
+      margin: 30px auto;
+      border: none;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    .card-header {
+      background-color: #133a55;
+      padding: 20px;
+      text-align: center;
+    }
+    .card-header img {
+      max-height: 60px;
+    }
+    .card-body {
+      padding: 30px 20px;
+    }
+    .card-body h1 {
+      font-size: 1.8rem;
+      color: #133a55;
+      border-bottom: 3px solid #335f7f;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+    .cta-button {
+      display: block;
+      width: 100%;
+      padding: 12px 0;
+      background-color: #133a55;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      border-radius: 5px;
+      margin-top: 20px;
+      text-align: center;
+      border: none;
+      cursor: pointer;
+    }
+    .cta-button:hover {
+      background-color: #335f7f;
+    }
+    .card-footer {
+      font-size: 0.85rem;
+      padding: 20px;
+      text-align: center;
+      color: #777;
+      background-color: #f1f1f1;
+    }
+    .card-footer a {
+      color: #333;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card card-custom">
+      <!-- Card Header -->
+      <div class="card-header">
+        <img src="https://login.farallonpc.com/static/img/logo.png" alt="Farallon Punta Cana">
+      </div>
+      <!-- Card Body -->
+      <div class="card-body">
+        <h1>Aprobar Borrador de Contrato</h1>
+        <p>Estimado(a) {{ user.name }} {{ user.last_name }},</p>
+        <p>Una vez que apruebes el borrador del contrato, recibirás un correo electrónico con la invitación para firmar en la notaría.</p>
+        
+<form method="POST" action="{{ url_for('approve_contract') }}">
+  <input type="hidden" name="asset_id" value="{{ asset.id }}">
+  <button type="submit" class="cta-button">Aprobar Contrato</button>
+</form>
+
+      </div>
+      <!-- Card Footer -->
+      <div class="card-footer">
+        <p>
+          <a href="https://login.farallonpc.com/unsubscribe?user_id={{ user.id }}">Cancelar suscripción</a><br>
+          Residencial Farallon Punta Cana, Edificio de Ventas, no. 1, Punta Cana, República Dominicana 23000<br>
+          Tel/Whatsapp: <a href="https://wa.me/18495150111">+1 (849) 515-0111</a>
+        </p>
+        <p>2023 Farallon Punta Cana. Todos los derechos reservados.</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

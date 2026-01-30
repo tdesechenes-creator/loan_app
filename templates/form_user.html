@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loan Calculator - Retail Version</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
+</head>
+<body>
+    <div class="container mt-5">
+        <h2 class="text-center">Loan Calculator</h2>
+        <div class="row mt-4">
+            <!-- Column 1: Form -->
+            <div class="col-md-6">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="amount" class="form-label">Loan Amount</label>
+                        <input type="number" class="form-control" id="amount" name="amount" placeholder="Enter loan amount" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="interest_rate" class="form-label">Annual Interest Rate (%)</label>
+                        <input type="number" class="form-control" id="interest_rate" name="interest_rate" step="0.01" placeholder="Enter annual interest rate" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="months" class="form-label">Loan Term (Months)</label>
+                        <input type="number" class="form-control" id="months" name="months" placeholder="Enter number of months" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Calculate</button>
+                </form>
+            </div>
+
+            <!-- Column 2: Response -->
+            <div class="col-md-6">
+                <div class="border rounded p-3">
+                    <h4 class="text-center">Calculation Results</h4>
+                    {% if monthly_payment %}
+                    <p><strong>Monthly Payment:</strong> ${{ monthly_payment }}</p>
+                    <p><strong>Loan Term:</strong> 
+                        {% if loan_term_years > 0 %}
+                        {{ loan_term_years }} years
+                        {% endif %}
+                        {% if remaining_months > 0 %}
+                        {{ remaining_months }} months
+                        {% endif %}
+                    </p>
+                    {% elif error %}
+                    <div class="alert alert-danger">{{ error }}</div>
+                    {% else %}
+                    <p class="text-center text-muted">Enter loan details to see the results here.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Your Receipts - Farallon Punta Cana</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Bootstrap CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+  <style>
+    body {
+      padding: 20px;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f8f9fa;
+      color: #333;
+    }
+    .top-bar {
+      background-color: #133a55;
+      padding: 15px 30px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .top-bar img {
+      height: 50px;
+      margin-right: 20px;
+    }
+    .logout-icon {
+      margin-left: auto;
+      font-size: 1.5rem;
+    }
+    .logout-icon:hover {
+      cursor: pointer;
+    }
+    .table th, .table td {
+      text-align: center;
+    }
+    .status-pending {
+      color: orange;
+      font-weight: bold;
+    }
+    .status-approved {
+      color: green;
+      font-weight: bold;
+    }
+    .status-rejected {
+      color: red;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div id="documentsTable">
+    {% if documents and documents|length > 0 %}
+      <table class="table table-bordered table-sm mt-4">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>Payment Number</th>
+            <th>Due Date</th>
+            <th>Total Payment (Base + Fees)</th>
+            <th>Receipt Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for doc in documents %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ doc.payment_number }}</td>
+            <td>{{ doc.due_payment_date }}</td>
+            <td>${{ doc.total_payment }}</td>
+            <td>
+              {% if doc.receipt_status == 'pending' %}
+                <span class="status-pending">Pending Admin Confirmation</span>
+              {% elif doc.receipt_status == 'approved' %}
+                <span class="status-approved">Approved</span>
+              {% elif doc.receipt_status == 'rejected' %}
+                <span class="status-rejected">Rejected - Please delete and upload a new receipt</span>
+              {% else %}
+                <span>{{ doc.receipt_status }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ doc.receipt_url }}" target="_blank" class="btn btn-primary btn-sm">View Receipt</a>
+              {% if doc.receipt_status in ['pending', 'rejected'] %}
+              <button type="button" class="btn btn-danger btn-sm delete-btn" 
+                      data-payment-date="{{ doc.due_payment_date }}" data-user-id="{{ session.get('user_id') }}">
+                Delete Receipt
+              </button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>You don't have any submitted payment receipts.</p>
+    {% endif %}
+  </div>
+
+  <!-- Toast Notification Template -->
+  <div class="toast" id="toast" style="display: none;">
+    <div class="toast-header">
+      <strong class="me-auto" id="toastTitle"></strong>
+      <small id="toastTime">Just now</small>
+      <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+    <div class="toast-body" id="toastBody"></div>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      // Handle delete receipt click
+      const deleteButtons = document.querySelectorAll('.delete-btn');
+      deleteButtons.forEach(button => {
+        button.addEventListener('click', function() {
+          const paymentDate = this.getAttribute('data-payment-date');
+          const userId = this.getAttribute('data-user-id');
+          if (confirm('Are you sure you want to delete this receipt?')) {
+            deleteReceipt(paymentDate, userId);
+          }
+        });
+      });
+
+      // Function to delete receipt using AJAX
+      function deleteReceipt(paymentDate, userId) {
+        fetch('/delete_payment_receipt', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: `user_id=${userId}&payment_date=${paymentDate}`
+        })
+        .then(response => response.json())
+        .then(data => {
+          // Show success or error message in the toast
+          const toast = new bootstrap.Toast(document.getElementById('toast'));
+          const toastTitle = document.getElementById('toastTitle');
+          const toastBody = document.getElementById('toastBody');
+
+          if (data.success) {
+            toastTitle.textContent = 'Success';
+            toastBody.textContent = data.message || 'Receipt deleted successfully.';
+            toast.show();
+            // Refresh the table
+            refreshTable();
+          } else {
+            toastTitle.textContent = 'Error';
+            toastBody.textContent = data.error || 'An error occurred.';
+            toast.show();
+          }
+        })
+        .catch(error => {
+          const toast = new bootstrap.Toast(document.getElementById('toast'));
+          const toastTitle = document.getElementById('toastTitle');
+          const toastBody = document.getElementById('toastBody');
+          toastTitle.textContent = 'Error';
+          toastBody.textContent = 'An error occurred while processing your request.';
+          toast.show();
+        });
+      }
+
+      // Function to refresh the document table after deletion
+      function refreshTable() {
+        const documentsTable = document.getElementById('documentsTable');
+        documentsTable.innerHTML = ''; // Clear current table content
+
+        fetch('/other_documents')
+        .then(response => response.text())
+        .then(html => {
+          documentsTable.innerHTML = html; // Inject new HTML into the table
+        })
+        .catch(error => {
+          console.error('Error refreshing table:', error);
+        });
+      }
+    });
+  </script>
+</body>
+</html>

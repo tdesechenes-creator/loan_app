@@ -1,0 +1,626 @@
+{% extends "base.html" %}
+{% block title %}Reservar Activo / Agregar Cliente{% endblock %}
+{% block content %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<div class="container mt-5">
+  <div class="mb-3">
+    <a href="{{ url_for('users_list') }}" class="btn btn-primary btn-sm">Volver a la Lista de Clientes</a>
+  </div>
+
+  <h2 class="text-center mb-4">Reservar un Activo</h2>
+
+  <!-- ==========================  FORMULARIO PRINCIPAL  ========================== -->
+  <form id="addUserForm" method="POST" action="{{ url_for('add_user') }}"
+        enctype="multipart/form-data"
+        class="needs-validation" novalidate>
+
+    <!-- ================= CLIENTE ================= -->
+    <div class="mb-3">
+      <label class="form-label" for="user_select">Seleccionar Cliente</label>
+      <select id="user_select" name="user_select" class="form-select form-select-sm" required>
+        <option value="" disabled selected>Seleccione un cliente</option>
+        {% for u in users_selectable %}
+          <option value="{{ u.id }}">{{ u.name }} {{ u.last_name }} - {{ u.email }}</option>
+        {% endfor %}
+      </select>
+      <div class="form-text">Solo se listan clientes con plan aprobado y pre-KYC completado.</div>
+    </div>
+
+    <!-- ================= RESERVA DEL ACTIVO ================= -->
+    <div id="reservationPanel" class="border p-3 rounded">
+      <h5 class="text-primary">Reserva de Activo</h5>
+
+      <div class="mb-2">
+        <label class="form-label" for="asset_id">Seleccionar Activo</label>
+        <select id="asset_id" name="asset_id" class="form-select form-select-sm" required disabled>
+          <option value="" disabled selected>Seleccione primero un cliente</option>
+        </select>
+      </div>
+
+      <!-- inyectado por JS cuando se elige activo -->
+      <div id="sepInfo" class="alert alert-light py-2 mb-2" style="display:none;">
+        <strong>Monto de separaci&oacute;n:</strong>
+        US$ <span id="sepAmt">0.00</span>
+        &nbsp;|&nbsp;
+        <strong>D&iacute;as de gracia:</strong>
+        <span id="sepDays">0</span>
+      </div>
+
+      <!-- mantener interfaz con backend -->
+      <input type="hidden" name="separation_amount"     id="sepAmtHidden">
+      <input type="hidden" name="separation_grace_days" id="sepDaysHidden">
+
+      <button type="button"
+              class="btn btn-success btn-sm"
+              id="openReceiptBtn"
+              style="display:none;"
+              data-bs-toggle="modal"
+              data-bs-target="#confirmPaymentModal">
+        Subir Recibo de Separaci&oacute;n
+      </button>
+
+      <!-- aqu&iacute; se mostrar&aacute; el resumen del recibo -->
+      <div id="receiptCardHolder" class="mt-3"></div>
+    </div><!-- /reservationPanel -->
+
+    <!-- ================= AVISO DE CO-COMPRADORES (solo tras cliente+activo) ================= -->
+    <div id="coBuyerCallout" class="alert alert-warning mt-3 d-none" role="alert">
+      <div class="d-flex flex-wrap align-items-center justify-content-between">
+        <div class="me-3">
+          <div class="fw-bold mb-1">
+            &iquest;Hay co-compradores para esta reserva?
+          </div>
+          <div id="coBuyerContext" class="small text-muted">
+            <!-- Llenado por JS: "Nombre Apellido est&aacute; comprando (Manzana | Calle | Direcci&oacute;n). Si hay co-compradores, agr&eacute;galos ahora para que cada uno reciba su formulario KYC." -->
+          </div>
+        </div>
+        <div class="text-end">
+          <button type="button" id="openCoBuyerModalBtn" class="btn btn-warning"
+                  data-bs-toggle="modal" data-bs-target="#coBuyerModal">
+            Agregar co-compradores
+          </button>
+        </div>
+      </div>
+      <div id="coBuyerChips" class="mt-2 d-flex flex-wrap gap-2"></div>
+    </div>
+
+    <button class="btn btn-primary w-100 mt-3" id="saveReservationBtn">Guardar Reserva</button>
+  </form>
+</div><!-- /container -->
+
+<!-- ================= MODAL: SUBIR RECIBO ================== -->
+<div class="modal fade" id="confirmPaymentModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="confirmPaymentForm" onsubmit="return false">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title">Subir Recibo</h5>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="asset_id" value="">
+
+          <div class="mb-3">
+            <label class="form-label">Fecha del Pago</label>
+            <input type="date" name="payment_date" class="form-control" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Moneda</label>
+            <select name="currency" class="form-select">
+              <option value="USD" selected>US$</option>
+              <option value="RD">DOP$</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Monto</label>
+            <input type="number" name="amount" step="0.01" min="0" class="form-control" required>
+            <div id="rdPreview" class="form-text text-muted" style="display:none;">
+              Tu recibo se recibir&aacute; como <span id="rdUsdVal">US$ 0.00</span>
+              a tasa de <span id="rdRateVal">0.00</span>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">M&eacute;todo de Pago</label>
+            <select name="payment_method" class="form-select" required>
+              <option value="">-- Seleccione --</option>
+              <option value="Cash">Efectivo</option>
+              <option value="Check">Cheque</option>
+              <option value="Local Wire">Transferencia Local</option>
+              <option value="International Wire">Transferencia Internacional</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Recibo (PDF/JPG/PNG)</label>
+            <input type="file" name="receipt" class="form-control"
+                   accept="image/jpeg,image/png,application/pdf" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button id="saveReceiptBtn" class="btn btn-primary" type="button">Guardar Recibo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL: AGREGAR CO-COMPRADORES ================= -->
+<div class="modal fade" id="coBuyerModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title">Agregar co-compradores</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">
+          Si alguien distinto a usted (y su c&oacute;nyuge, si aplica) compra esta propiedad con usted,
+          agr&eacute;guelo aqu&iacute;. Enviaremos a cada uno su propio formulario KYC.
+        </p>
+        <div class="table-responsive">
+          <table class="table align-middle" id="coBuyerTable">
+            <thead>
+              <tr>
+                <th style="width: 20%">Nombre</th>
+                <th style="width: 20%">Apellido</th>
+                <th style="width: 25%">M&oacute;vil</th>
+                <th style="width: 30%">Correo electr&oacute;nico</th>
+                <th style="width: 5%"></th>
+              </tr>
+            </thead>
+            <tbody id="coBuyerTbody">
+              <!-- filas inyectadas por JS -->
+            </tbody>
+          </table>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="addCoBuyerRowBtn">Agregar otro</button>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        <button class="btn btn-warning" id="saveCoBuyersBtn" type="button">Guardar y enviar KYC</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL: MENSAJE ================= -->
+<div class="modal fade" id="messageModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-secondary text-white">
+        <h5 id="messageModalLabel" class="modal-title"></h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div id="messageModalBody" class="modal-body"></div>
+      <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL: PROCESANDO... ================= -->
+<div class="modal fade" id="processingModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0">
+      <div class="modal-body text-center py-5">
+        <div class="spinner-border" role="status" aria-hidden="true"></div>
+        <p class="mt-3 mb-0">Procesando su solicitud...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL: &Eacute;XITO ================= -->
+<div class="modal fade" id="successModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-success">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title">Operaci&oacute;n Exitosa</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2"><strong>Unidad separada con &eacute;xito.</strong></p>
+        <p class="mb-0">El formulario <em>Conozca Su Cliente</em> se ha enviado al usuario.</p>
+      </div>
+      <div class="modal-footer">
+        <button id="successOkBtn" type="button" class="btn btn-success">Aceptar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===============================================
+   Mapa de elegibilidad del servidor:
+   USERS_ASSETS = { "<user_id>": [ {id, label, amount, days}, ... ] }
+   =============================================== */
+const USERS_ASSETS = {{ assets_per_user|tojson|safe }};
+
+(function () {
+  const userSel   = document.getElementById("user_select");
+  const assetSel  = document.getElementById("asset_id");
+  const sepBox    = document.getElementById("sepInfo");
+  const sepAmtSp  = document.getElementById("sepAmt");
+  const sepDaySp  = document.getElementById("sepDays");
+  const sepAmtHi  = document.getElementById("sepAmtHidden");
+  const sepDayHi  = document.getElementById("sepDaysHidden");
+  const receiptB  = document.getElementById("openReceiptBtn");
+
+  const coCallout   = document.getElementById("coBuyerCallout");
+  const coContext   = document.getElementById("coBuyerContext");
+  const coChips     = document.getElementById("coBuyerChips");
+
+  function money2(v){ return Number(v||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+  function parseLabelParts(label) {
+    // Espera "sub_category | sub_sub_category | address"
+    const parts = String(label||"").split("|").map(s => s.trim());
+    return {
+      subcat: parts[0] || "",
+      subsub: parts[1] || "",
+      address: parts[2] || ""
+    };
+  }
+
+  function rebuildAssetsForUser(uid) {
+    assetSel.innerHTML = "";
+    if (!uid || !USERS_ASSETS[uid] || USERS_ASSETS[uid].length === 0) {
+      assetSel.disabled = true;
+      assetSel.innerHTML = '<option value="" disabled selected>No hay activos elegibles</option>';
+      sepBox.style.display = "none";
+      receiptB.style.display = "none";
+      coCallout.classList.add("d-none");
+      return;
+    }
+
+    const opts = USERS_ASSETS[uid]
+      .map(a => {
+        const p = parseLabelParts(a.label);
+        // guardamos partes parseadas como data-*
+        return `<option value="${a.id}" data-amt="${a.amount||0}" data-days="${a.days||0}"
+                         data-subcat="${p.subcat.replaceAll('"','&quot;')}"
+                         data-subsub="${p.subsub.replaceAll('"','&quot;')}"
+                         data-address="${p.address.replaceAll('"','&quot;')}">
+                   ${a.label}
+                </option>`;
+      }).join("");
+    assetSel.innerHTML = `<option value="" disabled selected>Seleccione un activo</option>${opts}`;
+    assetSel.disabled = false;
+
+    sepBox.style.display = "none";
+    receiptB.style.display = "none";
+    coCallout.classList.add("d-none");
+    coContext.textContent = "";
+    coChips.innerHTML = "";
+  }
+
+  function onAssetChange() {
+    const opt = assetSel.selectedOptions[0];
+    if (!opt) {
+      sepBox.style.display="none";
+      receiptB.style.display="none";
+      coCallout.classList.add("d-none");
+      return;
+    }
+    const amt  = parseFloat(opt.dataset.amt||0);
+    const days = parseInt(opt.dataset.days||0,10);
+    sepAmtSp.textContent = money2(amt);
+    sepDaySp.textContent = days;
+    sepAmtHi.value = amt;
+    sepDayHi.value = days;
+    sepBox.style.display = "block";
+    receiptB.style.display = "inline-block";
+    receiptB.dataset.assetid = assetSel.value;
+
+    // Banner co-compradores: mostrar solo tras cliente + activo
+    const userOpt = userSel.selectedOptions[0];
+    if (userOpt) {
+      const userName = userOpt.textContent.split(" - ")[0]; // "Nombre Apellido - email"
+      const subcat   = opt.dataset.subcat || "";
+      const subsub   = opt.dataset.subsub || "";
+      const address  = opt.dataset.address || "";
+      coContext.textContent = `${userName} est\u00E1 comprando (${subcat} | ${subsub} | ${address}). Si hay co-compradores, agr\u00E9galos ahora para que cada uno reciba su formulario KYC.`;
+      coCallout.classList.remove("d-none");
+    } else {
+      coCallout.classList.add("d-none");
+    }
+  }
+
+  userSel.addEventListener("change", e => {
+    // limpiar chips y ocultar aviso mientras cambia el cliente
+    coChips.innerHTML = "";
+    coCallout.classList.add("d-none");
+    rebuildAssetsForUser(e.target.value);
+  });
+  assetSel.addEventListener("change", onAssetChange);
+})();
+
+/* =============== Utilidad global: limpiar restos de modales =============== */
+function _limpiarArtefactosModal() {
+  document.body.classList.remove("modal-open");
+  document.body.style.removeProperty("overflow");
+  document.body.style.removeProperty("padding-right");
+  document.querySelectorAll(".modal-backdrop").forEach(el => el.remove());
+}
+
+/* ================= Subida de recibo (con limpieza de overlay) ================= */
+(function () {
+  const payModal  = document.getElementById("confirmPaymentModal");
+  const frm       = document.getElementById("confirmPaymentForm");
+  const currency  = frm.querySelector('[name="currency"]');
+  const amountInp = frm.querySelector('[name="amount"]');
+  const rdWrap    = document.getElementById("rdPreview");
+  const rdUsdVal  = document.getElementById("rdUsdVal");
+  const rdRateVal = document.getElementById("rdRateVal");
+  const saveBtn   = document.getElementById("saveReceiptBtn");
+  const cardHolder= document.getElementById("receiptCardHolder");
+  const mainForm  = document.getElementById("addUserForm");
+  const assetSel  = document.getElementById("asset_id");
+
+  payModal.addEventListener("hidden.bs.modal", _limpiarArtefactosModal);
+
+  // FX preview
+  let fxCache = { rate: 0, ts: 0 };
+  async function fxRate () {
+    const now = Date.now();
+    if (now - fxCache.ts < 300000 && fxCache.rate > 0) return fxCache.rate;
+    try {
+      const r = await fetch("/api/fx_rate");
+      const j = await r.json();
+      fxCache = { rate: +j.rate || 0, ts: now };
+      return fxCache.rate;
+    } catch { return 0; }
+  }
+  async function preview () {
+    if (currency.value !== "RD") { rdWrap.style.display = "none"; return; }
+    rdWrap.style.display = "block";
+    const amt  = parseFloat(amountInp.value) || 0;
+    const rate = await fxRate();
+    if (rate > 0 && amt > 0) {
+      const usd = amt / rate;
+      rdUsdVal.textContent  = "US$ " + usd.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+      rdRateVal.textContent = rate.toFixed(2);
+    } else {
+      rdUsdVal.textContent  = "US$ 0.00";
+      rdRateVal.textContent = rate > 0 ? rate.toFixed(2) : "--";
+    }
+  }
+  ["change","input","keyup"].forEach(ev => amountInp.addEventListener(ev, preview));
+  currency.addEventListener("change", preview);
+  payModal.addEventListener("shown.bs.modal", preview);
+
+  // poner asset id cuando abre el modal
+  payModal.addEventListener("show.bs.modal", () => {
+    const aid = assetSel.value || "";
+    payModal.querySelector('input[name="asset_id"]').value = aid;
+  });
+
+  // Guardar recibo en el formulario principal
+  saveBtn.addEventListener("click", async () => {
+    if (!frm.checkValidity()) { frm.classList.add("was-validated"); return; }
+    const payDate = frm.payment_date.value;
+    let   amount  = parseFloat(frm.amount.value) || 0;
+    const method  = frm.payment_method.value;
+    const curr    = frm.currency.value;
+
+    let usdAmt = amount;
+    if (curr === "RD") {
+      const rate = await fxRate();
+      if (rate <= 0) { alert("Tasa de cambio no disponible."); return; }
+      usdAmt = +(amount / rate).toFixed(2);
+    }
+
+    // validar m\u00EDnimo de separaci\u00F3n
+    const min = parseFloat(document.getElementById("sepAmtHidden").value) || 0;
+    if (min > 0 && usdAmt < min) {
+      alert("El monto es menor que el requerido para la separaci\u00F3n (US$ " +
+            min.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2}) + ").");
+      return;
+    }
+
+    // mover input de archivo al form principal
+    const fileInput = frm.receipt;
+    if (!fileInput.files.length) { alert("Adjunte el recibo."); return; }
+    const holder = document.createElement("div"); holder.style.display = "none";
+    holder.appendChild(fileInput);
+    mainForm.appendChild(holder);
+
+    [["receipt_date", payDate],
+     ["receipt_amount_usd", usdAmt.toFixed(2)],
+     ["receipt_method", method]
+    ].forEach(([n, v]) => {
+      const h = document.createElement("input");
+      h.type = "hidden"; h.name = n; h.value = v;
+      mainForm.appendChild(h);
+    });
+    fileInput.name = "receipt_file";
+
+    // tarjeta de confirmaci\u00F3n visual
+    const card = document.createElement("div");
+    card.className = "card border-success mb-2";
+    card.innerHTML =
+      '<div class="card-body p-2">' +
+      '<strong>Recibo listo&nbsp;</strong>' +
+      '(' + payDate + ') - US$ ' +
+      usdAmt.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2}) +
+      ' - ' + method +
+      '</div>';
+    cardHolder.innerHTML = ""; cardHolder.appendChild(card);
+
+    // ocultar modal y limpiar artefactos
+    bootstrap.Modal.getOrCreateInstance(payModal).hide();
+    setTimeout(_limpiarArtefactosModal, 50);
+  });
+})();
+
+/* ================= Co-compradores + POST /partners/add (con limpieza de overlay) ================= */
+(function () {
+  const tbody      = document.getElementById("coBuyerTbody");
+  const addBtn     = document.getElementById("addCoBuyerRowBtn");
+  const saveBtn    = document.getElementById("saveCoBuyersBtn");
+  const modalEl    = document.getElementById("coBuyerModal");
+  const coChips    = document.getElementById("coBuyerChips");
+  const userSel    = document.getElementById("user_select");
+  const assetSel   = document.getElementById("asset_id");
+
+  // limpiar overlay/backdrop al cerrar este modal
+  modalEl.addEventListener("hidden.bs.modal", _limpiarArtefactosModal);
+
+  function rowTemplate() {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="text" class="form-control form-control-sm fn" placeholder="Nombre"></td>
+      <td><input type="text" class="form-control form-control-sm ln" placeholder="Apellido"></td>
+      <td><input type="text" class="form-control form-control-sm mo" placeholder="M\u00F3vil"></td>
+      <td><input type="email" class="form-control form-control-sm em" placeholder="correo@ejemplo.com"></td>
+      <td class="text-center">
+        <button type="button" class="btn btn-outline-danger btn-sm remove" title="Quitar">X</button>
+      </td>`;
+    tr.querySelector(".remove").addEventListener("click", () => tr.remove());
+    return tr;
+  }
+
+  function ensureOneRow() {
+    if (!tbody.children.length) tbody.appendChild(rowTemplate());
+  }
+
+  addBtn.addEventListener("click", () => {
+    tbody.appendChild(rowTemplate());
+  });
+
+  modalEl.addEventListener("show.bs.modal", ensureOneRow);
+
+  function chip(label) {
+    const span = document.createElement("span");
+    span.className = "badge text-bg-warning";
+    span.textContent = label;
+    return span;
+  }
+
+  // EXTRA: evitar que el correo del cliente principal sea agregado como co-comprador
+  function _mainUserEmailLower() {
+    const opt = userSel.selectedOptions[0];
+    if (!opt) return "";
+    const txt = opt.textContent || "";
+    // formato "Nombre Apellido - email"
+    const parts = txt.split(" - ");
+    return (parts.length > 1 ? parts.slice(1).join(" - ") : "").trim().toLowerCase();
+  }
+
+  saveBtn.addEventListener("click", async () => {
+    const mainUserId = parseInt(userSel.value || "0", 10);
+    const assetId    = parseInt(assetSel.value || "0", 10);
+    if (!mainUserId || !assetId) {
+      alert("Seleccione cliente y activo primero.");
+      return;
+    }
+
+    const mainEmail = _mainUserEmailLower();
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    const participants = [];
+    const seen = new Set();
+
+    for (const r of rows) {
+      const fn = r.querySelector(".fn").value.trim();
+      const ln = r.querySelector(".ln").value.trim();
+      const mo = r.querySelector(".mo").value.trim();
+      const em = (r.querySelector(".em").value || "").trim().toLowerCase();
+
+      // validaci\u00F3n m\u00EDnima: email + al menos un nombre
+      if (!em || !(fn || ln)) continue;
+
+      // no permitir el correo del cliente principal como co-comprador
+      if (em === mainEmail) {
+        alert("No agregue el mismo correo del cliente principal como co-comprador.");
+        continue;
+      }
+
+      // de-duplicar dentro del mismo env\u00EDo
+      if (seen.has(em)) continue;
+      seen.add(em);
+
+      participants.push({ first_name: fn, last_name: ln, email: em, mobile: mo });
+    }
+
+    if (!participants.length) {
+      alert("Agregue al menos un co-comprador v\u00E1lido (email y nombre).");
+      return;
+    }
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Guardando...";
+    try {
+      const res = await fetch("/partners/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          main_user_id: mainUserId,
+          asset_id: assetId,
+          participants: participants
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Solicitud fallida");
+      }
+
+      // feedback UI: chips
+      participants.forEach(p => {
+        const label = `${p.first_name||""} ${p.last_name||""} - ${p.email||""}${p.mobile ? " - " + p.mobile : ""}`;
+        coChips.appendChild(chip(label.trim()));
+      });
+
+      // resetear filas del modal
+      tbody.innerHTML = "";
+      // ocultar modal y limpiar overlay
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      setTimeout(_limpiarArtefactosModal, 50);
+    } catch (e) {
+      alert("No se pudieron guardar los co-compradores. Intente de nuevo.");
+      console.error(e);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Guardar y enviar KYC";
+    }
+  });
+})();
+
+/* ============== Procesando + \u00C9xito (sin cambios) ============== */
+(function () {
+  const form = document.getElementById("addUserForm");
+  const processingEl = document.getElementById("processingModal");
+  const successEl    = document.getElementById("successModal");
+  const successBtn   = document.getElementById("successOkBtn");
+
+  form.addEventListener("submit", function () {
+    if (!form.checkValidity()) { return; }
+    const m = bootstrap.Modal.getOrCreateInstance(processingEl);
+    m.show();
+  });
+
+  function urlWithoutParam(param){
+    const url = new URL(window.location.href);
+    url.searchParams.delete(param);
+    return url.toString();
+  }
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("success") === "1") {
+    const m = bootstrap.Modal.getOrCreateInstance(successEl);
+    m.show();
+    successBtn.addEventListener("click", function(){
+      m.hide();
+      window.location.replace(urlWithoutParam("success"));
+    });
+    successEl.addEventListener("hidden.bs.modal", function(){
+      window.location.replace(urlWithoutParam("success"));
+    });
+  }
+})();
+</script>
+
+{% endblock %}

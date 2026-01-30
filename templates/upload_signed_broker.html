@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Subir Contrato Firmado - Farall\xf3n Punta Cana</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f8f9fa; color: #333; margin: 0; padding: 0; }
+        .container { max-width: 650px; margin: 40px auto; padding: 30px; background-color: #ffffff; border-radius: 10px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); }
+        h2 { color: #133a55; font-size: 28px; margin-bottom: 20px; }
+        p { font-size: 16px; line-height: 1.6; margin-bottom: 20px; }
+        .upload-btn { background-color: #133a55; color: #ffffff; padding: 12px 25px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-block; transition: background-color 0.3s; }
+        .upload-btn:hover { background-color: #0f2d44; }
+        .file-input { margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Hola {{ name }} {{ last_name }},</h2>
+        <p>Has recibido un contrato de Farall\xf3n Punta Cana. Por favor, revisa el documento adjunto en el correo electr\xf3nico que te enviamos, impr\xedmelo, f\xedrmalo y escan\xe9alo. Cuando est\xe9s listo, sube el contrato firmado en formato PDF o imagen (PNG, JPG, JPEG). Puedes cargar varios archivos si escaneaste p\xe1gina por p\xe1gina.</p>
+        <form method="post" enctype="multipart/form-data" class="file-input">
+            <input type="file" name="files[]" multiple accept=".pdf,.png,.jpg,.jpeg">
+            <br><br>
+            <button type="submit" class="upload-btn">Subir Ahora</button>
+        </form>
+    </div>
+</body>
+</html>

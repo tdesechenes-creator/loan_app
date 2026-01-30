@@ -1,0 +1,428 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- Bootstrap CSS/JS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<div class="container mt-5">
+  <h2 class="mb-4">Calculadora de Pr&eacute;stamos</h2>
+
+  <form method="POST" class="mt-4" id="calcForm">
+    <!-- Dropdown for assets (unlocked properties) -->
+    <div class="mb-2">
+      <label for="asset_id" class="form-label">Seleccionar propiedad</label>
+      <select name="asset_id" id="asset_id" class="form-select" required>
+        {% for asset in assets %}
+          {% set property_value = asset.area * (asset.price_per_meter|float) %}
+          {% set counts = (broker_company_counts_by_asset.get(asset.id) or {}) %}
+          <option
+            value="{{ asset.id }}"
+            data-price="{{ property_value }}"
+            data-price-formatted="{{ "US${:,.2f}".format(property_value) }}"
+            data-interest="{{ asset.interest_rate }}"
+            data-interest-formatted="{{ asset.interest_rate }}%"
+            data-interest-free="{{ '1' if asset.interest_free_offer else '0' }}"
+            data-offer-months="{{ asset.offer_months or 0 }}"
+            data-broker-counts='{{ counts|tojson }}'>
+            {{ asset.id }} | {{ asset.category }} | {{ asset.sub_category }} | {{ asset.sub_sub_category }} | {{ asset.address }} | {{ "US${:,.2f}".format(property_value) }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Inquiry summary (per-company counts) -->
+    <div id="inquirySummary" class="mb-3" style="display:none;">
+      <div class="alert alert-warning py-2 px-3 mb-0" id="inquirySummaryBody" style="font-size:0.95rem;"></div>
+    </div>
+
+    <!-- If interest-free available, show toggle -->
+    <div class="mb-3" id="planToggleWrap" style="display:none;">
+      <label class="form-label d-block">Tipo de plan</label>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="plan_type" id="plan_interest" value="interest" checked>
+        <label class="form-check-label" for="plan_interest">Con inter&eacute;s</label>
+      </div>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="plan_type" id="plan_interest_free" value="interest_free">
+        <label class="form-check-label" for="plan_interest_free">Sin inter&eacute;s</label>
+      </div>
+      <div class="form-text" id="offerMonthsHint" style="display:none;"></div>
+    </div>
+
+    <!-- Read-only fields for asset details -->
+    <div class="row mb-3">
+      <div class="col-md-6">
+        <label for="property_price" class="form-label">Precio de la propiedad</label>
+        <input type="text" id="property_price" class="form-control" readonly>
+      </div>
+      <div class="col-md-6">
+        <label for="annual_interest_rate" class="form-label">Tasa de inter&eacute;s anual (%)</label>
+        <input type="text" id="annual_interest_rate" class="form-control" readonly>
+      </div>
+    </div>
+
+    <!-- Inputs -->
+    <div class="row mb-3">
+      <div class="col-md-6">
+        <label for="initial_payment" class="form-label">Pago inicial</label>
+        <input type="number" step="0.01" name="initial_payment" id="initial_payment" class="form-control" placeholder="Ingrese el pago inicial" required>
+      </div>
+      <div class="col-md-6">
+        <label for="months" class="form-label">Plazo del pr&eacute;stamo (meses)</label>
+        <input type="number" name="months" id="months" class="form-control" placeholder="Ingrese el plazo en meses" required>
+        <div class="form-text" id="monthsCapHint" style="display:none;"></div>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Calcular amortizaci&oacute;n</button>
+  </form>
+
+  {% if recap %}
+  <div class="card mb-4 mt-4">
+    <div class="card-header text-white" style="background-color: #607D8B;">
+      Resumen
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm mb-0" style="border-radius: 8px; overflow: hidden;">
+          <tr>
+            <th style="width: 35%;">Detalles de la propiedad</th>
+            <td style="font-weight: bold;">{{ recap.sub_category }} | {{ recap.sub_sub_category }} | {{ recap.address }}</td>
+          </tr>
+          <tr>
+            <th>Tipo de plan</th>
+            <td style="font-weight: bold;">{{ 'Sin inter&eacute;s' if recap.plan_type == 'interest_free' else 'Con inter&eacute;s' }}</td>
+          </tr>
+          <tr>
+            <th>Valor de la propiedad</th>
+            <td style="font-weight: bold;">{{ "US${:,.2f}".format(recap.property_value) }}</td>
+          </tr>
+          <tr>
+            <th>Pago inicial</th>
+            <td style="font-weight: bold;">{{ "US${:,.2f}".format(recap.initial_payment) }}</td>
+          </tr>
+          <tr>
+            <th>Monto del pr&eacute;stamo</th>
+            <td style="font-weight: bold;">{{ "US${:,.2f}".format(recap.loan_amount) }}</td>
+          </tr>
+          <tr>
+            <th>Plazo del pr&eacute;stamo (meses)</th>
+            <td style="font-weight: bold;">
+              {{ recap.months }}
+              {% if recap.plan_type == 'interest_free' and recap.offer_months %}
+                (m&aacute;x {{ recap.offer_months }})
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th>Cuota mensual</th>
+            <td style="font-weight: bold;">{{ "US${:,.2f}".format(recap.monthly_payment) }}</td>
+          </tr>
+          <tr>
+            <th>Metraje (m2)</th>
+            <td style="font-weight: bold;">{{ recap.area }}</td>
+          </tr>
+          <tr>
+            <th>Precio por Metro</th>
+            <td style="font-weight: bold;">{{ "US${:,.2f}".format(recap.price_per_meter) }}</td>
+          </tr>
+        </table>
+      </div>
+      <!-- Inquiry modal trigger -->
+      <button type="button" class="btn btn-success mt-3" data-bs-toggle="modal" data-bs-target="#inquiryModal">
+        Enviar plan de pagos informativo
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if table %}
+  <div class="mt-5">
+    <h4 class="text-center">Tabla de amortizaci&oacute;n</h4>
+    <div class="table-responsive">
+      {{ table|safe }}
+    </div>
+  </div>
+  {% elif error %}
+  <div class="mt-4 alert alert-danger">{{ error }}</div>
+  {% endif %}
+</div>
+
+<!-- Inquiry Modal -->
+<div class="modal fade" id="inquiryModal" tabindex="-1" aria-labelledby="inquiryModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('send_inquiry') }}" id="inquiryForm">
+        <div class="modal-header">
+          <h5 class="modal-title" id="inquiryModalLabel">Enviar plan de pagos informativo</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Animated sending / success status (managed via JS) -->
+          <div id="inquiryStatus" class="text-center d-none" aria-live="polite" aria-atomic="true">
+            <div class="d-flex justify-content-center mb-2">
+              <div class="spinner-border" role="status" aria-hidden="true"></div>
+            </div>
+            <div>Enviando...</div>
+          </div>
+
+          <div id="inquirySuccess" class="text-center d-none" aria-live="polite" aria-atomic="true">
+            <div class="success-check mx-auto mb-3" aria-hidden="true">
+              <svg viewBox="0 0 52 52" class="check-svg">
+                <path class="check-circle" d="M26 1 C39.807 1 51 12.193 51 26 C51 39.807 39.807 51 26 51 C12.193 51 1 39.807 1 26 C1 12.193 12.193 1 26 1 Z"></path>
+                <path class="check-mark" d="M14 27 L22 35 L38 19"></path>
+              </svg>
+            </div>
+            <h6 class="mb-1">Enviado con &eacute;xito</h6>
+            <p class="text-muted mb-0">Puedes cerrar y continuar trabajando.</p>
+          </div>
+
+          <!-- Existing user dropdown -->
+          <div id="inquiryFormFields">
+            <div class="mb-3">
+              <label for="existing_user_select" class="form-label">Seleccionar cliente existente</label>
+              <select class="form-select" id="existing_user_select" name="existing_user_id">
+                <option value="" selected>+ Ingresar nuevo contacto</option>
+                {% for u in broker_users %}
+                  <option value="{{ u.id }}">
+                    {{ u.id }} - {{ u.name }} {{ u.last_name }} - {{ u.email }}
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Elija un cliente existente que ya gestiona, o seleccione "Ingresar nuevo contacto".</div>
+            </div>
+
+            <!-- New-contact fields (shown only when no existing user is selected) -->
+            <div id="newContactFields">
+              <div class="mb-3">
+                <label for="inquiry_name" class="form-label">Nombre</label>
+                <input type="text" class="form-control" id="inquiry_name" name="name">
+              </div>
+              <div class="mb-3">
+                <label for="inquiry_last_name" class="form-label">Apellido</label>
+                <input type="text" class="form-control" id="inquiry_last_name" name="last_name">
+              </div>
+              <div class="mb-3">
+                <label for="inquiry_email" class="form-label">Correo electr&oacute;nico</label>
+                <input type="email" class="form-control" id="inquiry_email" name="email">
+              </div>
+              <div class="mb-3">
+                <label for="inquiry_mobile" class="form-label">M&oacute;vil</label>
+                <input type="text" class="form-control" id="inquiry_mobile" name="mobile">
+              </div>
+            </div>
+
+            {% if recap %}
+              <input type="hidden" name="asset_id" value="{{ recap.asset_id }}">
+              <input type="hidden" name="initial_payment" value="{{ recap.initial_payment }}">
+              <input type="hidden" name="months" value="{{ recap.months }}">
+              <input type="hidden" name="plan_type" value="{{ recap.plan_type }}">
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+          <button type="submit" class="btn btn-primary" id="inquirySubmitBtn">Enviar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Minimal styles for success animation (ASCII-safe) -->
+<style>
+  .success-check { width: 84px; height: 84px; }
+  .check-svg { width: 84px; height: 84px; display: block; }
+  .check-circle {
+    fill: none; stroke: #28a745; stroke-width: 3; stroke-linecap: round; opacity: 0;
+    transform-origin: 50% 50%;
+    animation: pop-in 250ms ease-out forwards, draw-circle 800ms ease-out 100ms forwards;
+  }
+  .check-mark {
+    fill: none; stroke: #28a745; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 48; stroke-dashoffset: 48;
+    animation: draw-check 500ms ease-out 500ms forwards;
+  }
+  @keyframes pop-in { to { opacity: 1; transform: scale(1); } }
+  @keyframes draw-circle { from { stroke-dasharray: 0 330; } to { stroke-dasharray: 330 0; } }
+  @keyframes draw-check { to { stroke-dashoffset: 0; } }
+</style>
+
+<script>
+  function updateRateDisplay() {
+    const sel = document.getElementById('asset_id');
+    const opt = sel.options[sel.selectedIndex];
+    const rateInput = document.getElementById('annual_interest_rate');
+    const planFree = document.getElementById('plan_interest_free');
+    const assetRateFmt = opt.getAttribute('data-interest-formatted') || '';
+    rateInput.value = (planFree && planFree.checked) ? '0%' : assetRateFmt;
+  }
+
+  function renderBrokerCounts() {
+    const sel = document.getElementById('asset_id');
+    const opt = sel.options[sel.selectedIndex];
+    const raw = opt.getAttribute('data-broker-counts') || '{}';
+
+    let counts = {};
+    try { counts = JSON.parse(raw); } catch (e) { counts = {}; }
+
+    const cont = document.getElementById('inquirySummary');
+    const body = document.getElementById('inquirySummaryBody');
+
+    const entries = Object.entries(counts).filter(([k,v]) => v && v > 0);
+    if (entries.length === 0) {
+      cont.style.display = 'none';
+      body.innerHTML = '';
+      return;
+    }
+
+    const lines = entries.map(([name, cnt]) => {
+      const n = Number(cnt);
+      return `${n} de ${name}`;
+    });
+
+    cont.style.display = 'block';
+    body.innerHTML = `
+      <div><strong>Otros ya han consultado sobre esta propiedad:</strong></div>
+      <ul class="mb-0 mt-1">
+        ${lines.map(t => `<li>${t}</li>`).join("")}
+      </ul>
+    `;
+  }
+
+  function refreshAssetFields() {
+    const sel = document.getElementById('asset_id');
+    const opt = sel.options[sel.selectedIndex];
+
+    document.getElementById('property_price').value =
+      opt.getAttribute('data-price-formatted') || '';
+
+    const interestFree = opt.getAttribute('data-interest-free') === '1';
+    const offerMonths = parseInt(opt.getAttribute('data-offer-months') || '0', 10);
+
+    const toggleWrap = document.getElementById('planToggleWrap');
+    const offerHint = document.getElementById('offerMonthsHint');
+    const monthsCapHint = document.getElementById('monthsCapHint');
+
+    if (interestFree) {
+      toggleWrap.style.display = 'block';
+      offerHint.style.display = 'block';
+      offerHint.textContent = 'Disponible sin inter&eacute;s hasta ' + offerMonths + ' meses.';
+      monthsCapHint.style.display = 'block';
+      monthsCapHint.textContent = 'Para sin inter&eacute;s, los meses deben ser \u2264 ' + offerMonths + '.';
+    } else {
+      toggleWrap.style.display = 'none';
+      offerHint.style.display = 'none';
+      monthsCapHint.style.display = 'none';
+      document.getElementById('plan_interest').checked = true;
+      document.getElementById('plan_interest_free').checked = false;
+    }
+
+    updateRateDisplay();
+    renderBrokerCounts();
+  }
+
+  // Client-side guard: interest-free months cap
+  document.getElementById('calcForm').addEventListener('submit', function(e) {
+    const sel = document.getElementById('asset_id');
+    const opt = sel.options[sel.selectedIndex];
+    const offerMonths = parseInt(opt.getAttribute('data-offer-months') || '0', 10);
+    const planFree = document.getElementById('plan_interest_free');
+    if (planFree.checked) {
+      const m = parseInt((document.getElementById('months').value || '0'), 10);
+      if (offerMonths > 0 && m > offerMonths) {
+        e.preventDefault();
+        alert('Los meses sin inter&eacute;s no pueden exceder ' + offerMonths + '.');
+        return false;
+      }
+    }
+  });
+
+  (function () {
+    const selectEl = document.getElementById('existing_user_select');
+    const newFields = document.getElementById('newContactFields');
+    const requiredToggles = ['inquiry_name','inquiry_last_name','inquiry_email','inquiry_mobile'];
+
+    function toggleFields() {
+      const usingExisting = !!selectEl.value;
+      newFields.style.display = usingExisting ? 'none' : 'block';
+      requiredToggles.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (usingExisting) {
+          el.removeAttribute('required');
+        } else {
+          el.setAttribute('required', 'required');
+        }
+      });
+    }
+
+    selectEl.addEventListener('change', toggleFields);
+    document.addEventListener('DOMContentLoaded', toggleFields);
+  })();
+
+  document.getElementById('plan_interest').addEventListener('change', updateRateDisplay);
+  document.getElementById('plan_interest_free').addEventListener('change', updateRateDisplay);
+  document.getElementById('asset_id').addEventListener('change', refreshAssetFields);
+  document.addEventListener('DOMContentLoaded', refreshAssetFields);
+
+  // -------- Animated modal send flow (AJAX) --------
+  (function () {
+    const form = document.getElementById('inquiryForm');
+    const submitBtn = document.getElementById('inquirySubmitBtn');
+    const fieldsWrap = document.getElementById('inquiryFormFields');
+    const statusBox = document.getElementById('inquiryStatus');
+    const successBox = document.getElementById('inquirySuccess');
+
+    function setSendingUI(sending) {
+      if (sending) {
+        submitBtn.disabled = true;
+        submitBtn.dataset._label = submitBtn.innerHTML;
+        submitBtn.innerHTML = 'Enviando...';
+        fieldsWrap.classList.add('d-none');
+        successBox.classList.add('d-none');
+        statusBox.classList.remove('d-none');
+      } else {
+        submitBtn.disabled = false;
+        if (submitBtn.dataset._label) submitBtn.innerHTML = submitBtn.dataset._label;
+        statusBox.classList.add('d-none');
+      }
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const action = form.getAttribute('action') || window.location.href;
+      const method = (form.getAttribute('method') || 'POST').toUpperCase();
+      const fd = new FormData(form);
+
+      setSendingUI(true);
+      fetch(action, { method, body: fd })
+        .then(r => {
+          // Accept any 2xx; backend may return HTML or JSON
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          // Try to parse JSON, fallback to text
+          const ct = r.headers.get('content-type') || '';
+          if (ct.includes('application/json')) return r.json();
+          return r.text();
+        })
+        .then(() => {
+          // Show success state inside the same modal
+          statusBox.classList.add('d-none');
+          successBox.classList.remove('d-none');
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = 'Enviar';
+        })
+        .catch(err => {
+          // On error, restore fields so user can retry
+          console.error('inquiry send failed:', err);
+          setSendingUI(false);
+          // Soft error toast via alert
+          alert('No se pudo enviar. Int&eacute;ntalo nuevamente.');
+          fieldsWrap.classList.remove('d-none');
+        });
+    });
+  })();
+</script>
+{% endblock %}

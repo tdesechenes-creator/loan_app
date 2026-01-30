@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-5" style="max-width:420px">
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% if msgs %}
+      {% for cat, msg in msgs %}
+        <div class="alert alert-{{cat}}">{{msg}}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  {% if not pin_ok %}
+    <!-- ---------- PIN step ---------- -->
+    <h3 class="mb-4 text-center">Enter Admin PIN</h3>
+    <form method="post">
+      <div class="mb-3">
+        <input type="password" name="pin_try"
+               class="form-control form-control-lg text-center"
+               placeholder="PIN" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100">Verify</button>
+    </form>
+
+  {% else %}
+    <!-- ---------- registration step ---------- -->
+    <h3 class="mb-4 text-center">Create First Admin User</h3>
+    <form method="post">
+      <div class="mb-3">
+        <input name="name" class="form-control" placeholder="First name" required>
+      </div>
+      <div class="mb-3">
+        <input name="last_name" class="form-control" placeholder="Last name" required>
+      </div>
+      <div class="mb-3">
+        <input type="email" name="email" class="form-control"
+               placeholder="E-mail" required>
+      </div>
+      <div class="mb-3">
+        <input type="password" name="password" class="form-control"
+               placeholder="Password" required>
+      </div>
+      <button type="submit" class="btn btn-success w-100">Register Admin</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

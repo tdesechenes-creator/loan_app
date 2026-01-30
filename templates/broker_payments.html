@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Bootstrap CSS/JS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" 
+      integrity="sha512-pO8C9g25YJyZevPpH73B+5+aZgG66HJK9H2R+6xxZa3Bz5Vt1MxVpYPYVdTQyEPB6y3v5k6g8pKceW9+W2F6KQ==" 
+      crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+<div class="container mt-5">
+  <h3>Pagos a Corredores</h3>
+  
+  {% if user_role == 'Admin' %}
+  <!-- Filtro de corredor (solo Admin) -->
+  <div class="mb-4">
+    <form method="GET" action="{{ url_for('broker_payments') }}">
+      <label for="brokerSelect" class="form-label">Seleccionar corredor:</label>
+      <select name="broker_id" id="brokerSelect" class="form-select" onchange="this.form.submit()">
+        <option value="">-- Todos los corredores --</option>
+        {% for broker in brokers %}
+          <option value="{{ broker.id }}" {% if selected_broker and broker.id == selected_broker.id %}selected{% endif %}>
+            {{ broker.name }} {{ broker.last_name }}
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if commissions %}
+    {% if selected_broker %}
+      <h4>Pagos de comision para {{ selected_broker.name }} {{ selected_broker.last_name }}</h4>
+    {% else %}
+      <h4>Pagos de comision para todos los corredores</h4>
+    {% endif %}
+
+    <!-- Resumen -->
+    <div class="mb-4">
+      <p>
+        <span style="font-weight: bold; color: black;">Total comisiones: US${{ "%.2f"|format(total_commissions|float) }}</span>
+        &nbsp;|&nbsp;
+        <span style="font-weight: bold; color: green;">Pagado: US${{ "%.2f"|format(paid_commissions|float) }}</span>
+        &nbsp;|&nbsp;
+        <span style="font-weight: bold; color: orange;">Pendiente: US${{ "%.2f"|format(due_commissions|float) }}</span>
+      </p>
+    </div>
+
+    <table class="table table-bordered">
+      <thead class="table-dark">
+        <tr>
+          {% if not selected_broker and user_role == 'Admin' %}
+            <th>Corredor</th>
+          {% endif %}
+          <th>Unidad</th>
+          <th>Nombre del comprador</th>
+          <th>No. de pago</th>
+          <th>Comision asignada</th>
+          <th>Fecha del cliente</th>
+          <th>Fecha de pago al corredor</th>
+          <th>Factura del Agente</th>
+          <th>Recibo</th>
+          {% if selected_broker and user_role == 'Admin' %}
+            <th>Accion</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for comm in commissions %}
+        <tr>
+          {% if not selected_broker and user_role == 'Admin' %}
+            <td>{{ comm.broker_name if comm.broker_name is defined else 'N/A' }}</td>
+          {% endif %}
+          <td>{{ comm.asset_label }}</td>
+          <td>{{ comm.buyer_name }}</td>
+          <td>{{ comm.pmt_number }}</td>
+          <td>US${{ "%.2f"|format(comm.commission_allocated|float) }}</td>
+
+          <td>
+            {% if comm.due_date %}
+              {% if comm.customer_paid %}
+                <span class="fw-bold text-success">{{ comm.due_date }}</span>
+              {% else %}
+                <span class="fw-bold" style="color: darkorange;">{{ comm.due_date }}</span>
+              {% endif %}
+            {% else %}
+              <span class="fw-bold text-muted">Sin fecha especifica</span>
+            {% endif %}
+          </td>
+
+          <td>
+            {% if comm.paid_on_date %}
+              <span class="fw-bold text-success">{{ comm.paid_on_date[:10] }}</span>
+            {% elif comm.customer_paid %}
+              <span class="fw-bold text-success">PENDIENTE</span>
+            {% else %}
+              <span class="fw-bold" style="color: darkorange;">No debido</span>
+            {% endif %}
+          </td>
+
+          <!-- Factura del Agente -->
+          <td>
+            {% if comm.agent_invoice_url %}
+              <a href="{{ comm.agent_invoice_url }}" target="_blank" title="Abrir factura">
+                <i class="fas fa-file-pdf" style="font-size: 1.2em;"></i>
+              </a>
+            {% else %}
+              <button class="btn btn-sm btn-outline-secondary"
+                      onclick="openUploadInvoice('{{ comm.broker_id if comm.broker_id is defined else (selected_broker.id if selected_broker else session['user_id']) }}',
+                                                 '{{ comm.sale_id }}',
+                                                 '{{ comm.pmt_number }}')">
+                Subir Factura
+              </button>
+            {% endif %}
+          </td>
+
+          <!-- Recibo -->
+          <td>
+            {% if comm.receipt_url %}
+              <a href="{{ comm.receipt_url }}" target="_blank" title="Abrir recibo">
+                <i class="fas fa-file-alt" style="font-size: 1.2em;"></i>
+              </a>
+            {% else %}
+              &mdash;
+            {% endif %}
+          </td>
+
+          {% if selected_broker and user_role == 'Admin' %}
+            <td>
+              {% if session['user_permissions'].get('Apply Broker Commissions', 'NO') == 'YES' %}
+                {% if not comm.paid_on_date %}
+                  {% if comm.agent_invoice_url %}
+                    <button class="btn btn-sm btn-primary"
+                            onclick="openConfirmPayment('{{ selected_broker.id }}', '{{ comm.sale_id }}', '{{ comm.pmt_number }}')">
+                      Confirmar Pago
+                    </button>
+                  {% else %}
+                    <span class="text-muted">Cargar factura primero</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-success">Confirmado</span>
+                {% endif %}
+              {% endif %}
+            </td>
+          {% endif %}
+
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No hay pagos de comisiones disponibles.</p>
+  {% endif %}
+</div>
+
+<!-- Modal: Subir Factura (Broker y Admin) -->
+<div class="modal fade" id="uploadInvoiceModal" tabindex="-1" aria-labelledby="uploadInvoiceModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-md modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-secondary text-white">
+        <h5 class="modal-title" id="uploadInvoiceModalLabel">Subir factura del agente</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <form id="invoiceUploadForm">
+          <input type="hidden" name="broker_id" id="invoiceBrokerId">
+          <input type="hidden" name="sale_id" id="invoiceSaleId">
+          <input type="hidden" name="pmt_number" id="invoicePmtNumber">
+          <div class="mb-3">
+            <label for="invoiceFile" class="form-label">Archivo PDF de la factura</label>
+            <input class="form-control" type="file" id="invoiceFile" name="invoice" accept="application/pdf" required>
+          </div>
+          <button type="submit" class="btn btn-secondary">Subir Factura</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if user_role == 'Admin' %}
+<!-- Modal: Confirmar Pago (solo Admin) -->
+<div class="modal fade" id="confirmPaymentModal" tabindex="-1" aria-labelledby="confirmPaymentModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-md modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="confirmPaymentModalLabel">Confirmar pago de comision</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <form id="confirmPaymentForm">
+          <input type="hidden" name="broker_id" id="confirmBrokerId">
+          <input type="hidden" name="sale_id" id="confirmSaleId">
+          <input type="hidden" name="pmt_number" id="confirmPmtNumber">
+          <div class="mb-3">
+            <label for="receiptFile" class="form-label">Subir recibo (imagen o PDF)</label>
+            <input class="form-control" type="file" id="receiptFile" name="receipt" accept="image/*,application/pdf" required>
+          </div>
+          <button type="submit" class="btn btn-success">Confirmar Pago</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script>
+function openUploadInvoice(brokerId, saleId, pmtNumber) {
+  document.getElementById('invoiceBrokerId').value = brokerId || '';
+  document.getElementById('invoiceSaleId').value = saleId;
+  document.getElementById('invoicePmtNumber').value = pmtNumber;
+  var modal = new bootstrap.Modal(document.getElementById('uploadInvoiceModal'));
+  modal.show();
+}
+
+function openConfirmPayment(brokerId, saleId, pmtNumber) {
+  document.getElementById('confirmBrokerId').value = brokerId;
+  document.getElementById('confirmSaleId').value = saleId;
+  document.getElementById('confirmPmtNumber').value = pmtNumber;
+  var modal = new bootstrap.Modal(document.getElementById('confirmPaymentModal'));
+  modal.show();
+}
+
+document.getElementById('invoiceUploadForm')?.addEventListener('submit', function(e) {
+  e.preventDefault();
+  var formData = new FormData(this);
+  fetch('/broker_payments/upload_invoice', {
+    method: 'POST',
+    body: formData
+  })
+  .then(r => r.json().then(j => ({ ok: r.ok, status: r.status, body: j })))
+  .then(({ ok, status, body }) => {
+    if (!ok) throw new Error(body.error || ('HTTP ' + status));
+    alert(body.message || 'Factura cargada correctamente.');
+    location.reload();
+  })
+  .catch(err => {
+    console.error('Error subiendo factura:', err);
+    alert('Error subiendo factura.');
+  });
+});
+
+document.getElementById('confirmPaymentForm')?.addEventListener('submit', function(e) {
+  e.preventDefault();
+  var formData = new FormData(this);
+  fetch('/broker_payments/confirm', {
+    method: 'POST',
+    body: formData
+  })
+  .then(r => r.json().then(j => ({ ok: r.ok, status: r.status, body: j })))
+  .then(({ ok, status, body }) => {
+    if (!ok) throw new Error(body.error || ('HTTP ' + status));
+    alert(body.message || 'Pago de comision confirmado.');
+    location.reload();
+  })
+  .catch(error => {
+    console.error('Error confirmando pago de comision:', error);
+    alert('Error confirmando pago de comision.');
+  });
+});
+</script>
+{% endblock %}

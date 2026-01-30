@@ -1,0 +1,564 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-5">
+    {% if user_type == 'Admin' %}
+        <!-- Payment Metrics Card with Date Selector -->
+        <div class="card shadow mb-4" id="paymentMetricsCard">
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <form id="dateFilterForm" class="d-flex align-items-center">
+                            <input type="date" class="form-control me-2" name="start_date" id="start_date" value="{{ filter_start_date }}">
+                            <input type="date" class="form-control me-2" name="end_date" id="end_date" value="{{ filter_end_date }}">
+                            <button type="submit" class="btn btn-primary">Aplicar</button>
+                        </form>
+                    </div>
+                </div>
+<!-- KPI strip ----------------------------------------------------------->
+<div class="row row-cols-1 row-cols-sm-2 row-cols-md-5 text-center g-0">
+  <!-- 1. payments in range -->
+  <div class="col mb-3">
+    <a href="/soa" class="text-decoration-none text-reset">
+      <div class="p-3 border h-100">
+        <h6>Pagos en este rango</h6>
+        <p class="fs-4 text-success" id="paymentsThisMonth">
+          {{ payments_this_month|default(0) }}
+        </p>
+      </div>
+    </a>
+  </div>
+
+  <!-- 2. capital -->
+  <div class="col mb-3">
+    <a href="/soa" class="text-decoration-none text-reset">
+      <div class="p-3 border h-100">
+        <h6>Capital recibido</h6>
+        <p class="fs-4" id="receivedCapital">
+          {{ received_capital|default("$0.00") }}
+        </p>
+      </div>
+    </a>
+  </div>
+
+  <!-- 3. interest -->
+  <div class="col mb-3">
+    <a href="/soa" class="text-decoration-none text-reset">
+      <div class="p-3 border h-100">
+        <h6>Intereses recibidos</h6>
+        <p class="fs-4" id="receivedInterest">
+          {{ received_interest|default("$0.00") }}
+        </p>
+      </div>
+    </a>
+  </div>
+
+  <!-- 4. late fees -->
+  <div class="col mb-3">
+    <a href="/soa" class="text-decoration-none text-reset">
+      <div class="p-3 border h-100">
+        <h6>Recargos por mora recibidos</h6>
+        <p class="fs-4" id="receivedLateFees">
+          {{ received_late_fees|default("$0.00") }}
+        </p>
+      </div>
+    </a>
+  </div>
+
+  <!-- 5. total in range -->
+  <div class="col mb-3">
+    <a href="/soa" class="text-decoration-none text-reset">
+      <div class="p-3 border h-100">
+        <h6>Total recibido en este rango</h6>
+        <p class="fs-4" id="receivedThisMonth">
+          {{ received_this_month|default("$0.00") }}
+        </p>
+      </div>
+    </a>
+  </div>
+</div>
+
+            </div>
+        </div>
+
+        <!-- Row: System Users KPI -->
+        <div class="row text-center mb-4">
+            <div class="col-md-3">
+                <a href="/system_users_list" class="text-decoration-none text-reset" style="cursor: pointer;">
+                    <div class="card shadow">
+                        <div class="card-body">
+                            <h6 class="card-title mb-2">Usuarios totales del sistema</h6>
+                            <p class="card-text fs-4">{{ total_system_users|default(0) }}</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/system_users_list" class="text-decoration-none text-reset" style="cursor: pointer;">
+                    <div class="card shadow">
+                        <div class="card-body">
+                            <h6 class="card-title mb-2">Corredores</h6>
+                            <p class="card-text fs-4">{{ brokers_count|default(0) }}</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/system_users_list" class="text-decoration-none text-reset" style="cursor: pointer;">
+                    <div class="card shadow">
+                        <div class="card-body">
+                            <h6 class="card-title mb-2">Administradores</h6>
+                            <p class="card-text fs-4">{{ admin_count|default(0) }}</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/system_users_list" class="text-decoration-none text-reset" style="cursor: pointer;">
+                    <div class="card shadow">
+                        <div class="card-body">
+                            <h6 class="card-title mb-2">Legal</h6>
+                            <p class="card-text fs-4">{{ legal_count|default(0) }}</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    {% endif %}
+
+{% if user_type == 'Broker' and firm_admin %}
+<div class="row mb-3">
+  <div class="col-md-6">
+    <div class="card text-center">
+      <div class="card-body">
+        <h5 class="card-title">Administradores</h5>
+        <p class="display-6">{{ company_admins }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card text-center">
+      <div class="card-body">
+        <h5 class="card-title">Agentes</h5>
+        <p class="display-6">{{ company_agents }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+    {% if user_type in ['Admin', 'Broker'] %}
+        <!-- Row: Customer KPIs -->
+        <div class="row text-center mb-4">
+            <div class="col-md-{% if user_type == 'Broker' %}4{% else %}3{% endif %}">
+                <a href="/users_list" class="text-decoration-none text-reset" style="cursor: pointer;">
+                    <div class="card shadow">
+                        <div class="card-body">
+                            <h6 class="card-title mb-2">Clientes totales</h6>
+                            <p class="card-text fs-4">{{ total_customers|default(0) }}</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            {% if user_type == 'Admin' %}
+<div class="col-md-3">
+  <a href="#" id="lateCustomersLink" class="text-decoration-none text-reset" style="cursor:pointer;">
+    <div class="card shadow">
+      <div class="card-body">
+        <h6 class="card-title mb-2">Clientes en mora</h6>
+        <p class="card-text fs-4 text-danger">{{ late_customers_count|default(0) }}</p>
+      </div>
+    </div>    
+  </a>       
+</div>
+
+            {% endif %}
+            <div class="col-md-{% if user_type == 'Broker' %}4{% else %}3{% endif %}">
+                <div class="card shadow">
+                    <div class="card-body">
+                        <h6 class="card-title mb-2">En proceso</h6>
+                        <p class="card-text fs-4 text-warning">{{ in_process_count|default(0) }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-{% if user_type == 'Broker' %}4{% else %}3{% endif %}">
+                <a href="/users_list" class="text-decoration-none text-reset" style="cursor: pointer;">
+                    <div class="card shadow">
+                        <div class="card-body">
+                            <h6 class="card-title mb-2">Firma pendiente</h6>
+                            <p class="card-text fs-4 text-info">{{ pending_signature_count|default(0) }}</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        {% if user_type == 'Admin' %}
+        <!-- Row: Loan Metrics (only for Admin) -->
+        <div class="row text-center mb-4">
+            <div class="col-md-3">
+                <div class="card shadow">
+                    <div class="card-body">
+                        <h6 class="card-title mb-2">Prestamos totales</h6>
+                        <p class="card-text fs-4">{{ total_loans|default(0) }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card shadow">
+                    <div class="card-body">
+                        <h6 class="card-title mb-2">Monto total de prestamos</h6>
+                        <p class="card-text fs-4">{{ total_loan_amount|default("$0.00") }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card shadow">
+                    <div class="card-body">
+                        <h6 class="card-title mb-2">Saldo total pendiente</h6>
+                        <p class="card-text fs-4">{{ total_balance|default("$0.00") }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card shadow">
+                    <div class="card-body">
+                        <h6 class="card-title mb-2">Monto promedio del prestamo</h6>
+                        <p class="card-text fs-4">{{ average_loan_amount|default("$0.00") }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Row: Sales & Commissions Metrics -->
+        <div class="row text-center mb-4">
+            <!-- Total Sales -->
+<!-- Total Sales ------------------------------------------------------- -->
+<div class="col-md-4">
+  <a href="/broker_payments" class="text-decoration-none text-reset">
+    <div class="card shadow">
+      <div class="card-body">
+        <h6 class="card-title mb-2">Ventas totales</h6>
+        <p class="card-text fs-4">{{ total_sales|default("$0.00") }}</p>
+      </div>
+    </div>
+  </a>
+</div>
+
+<!-- Average Commission (%) ------------------------------------------- -->
+<div class="col-md-4">
+  <a href="/broker_payments" class="text-decoration-none text-reset">
+    <div class="card shadow">
+      <div class="card-body">
+        <h6 class="card-title mb-2">Comision promedio (%)</h6>
+        <p class="card-text fs-4">{{ average_commission_percent|default("0.00") }}%</p>
+      </div>
+    </div>
+  </a>
+</div>
+
+<!-- Total Commissions ------------------------------------------------- -->
+<div class="col-md-4">
+  <a href="/broker_payments" class="text-decoration-none text-reset">
+    <div class="card shadow">
+      <div class="card-body">
+        <h6 class="card-title mb-2">Comisiones totales</h6>
+        <p class="card-text fs-4">{{ total_commissions|default("$0.00") }}</p>
+      </div>
+    </div>
+  </a>
+</div>
+
+        </div>
+    {% endif %}
+
+    {% if user_type == 'Admin' %}
+        <!-- Recent Payments Table -->
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white">
+                <h6 class="mb-0">Pagos recientes</h6>
+            </div>
+            <div class="card-body">
+                <table class="table table-bordered">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Nombre del cliente</th>
+                            <th>Fecha de pago</th>
+                            <th>Monto del pago</th>
+                            <th>Metodo de pago</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentPaymentsTbody">
+                        {% for payment in recent_payments|default([]) %}
+                        <tr>
+                            <td>{{ payment.name|default('N/A') }} {{ payment.last_name|default('N/A') }}</td>
+                            <td>{{ payment.payment_date|default('N/A') }}</td>
+                            <td>${{ payment.amount|default(0) }}</td>
+                            <td>{{ payment.method|default('N/A') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+<!-- Include Late Customers Modal at bottom of body -->
+<div class="modal fade" id="lateCustomersModal" tabindex="-1" aria-labelledby="lateCustomersModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-dark">
+        <h5 class="modal-title custom-modal-title" id="lateCustomersModalLabel">Calendario de pagos en mora</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="lateCustomersModalContent">
+        <!-- Late Payments Calendar HTML will be loaded here via AJAX -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+    {% endif %}
+
+    <!-- FIRST MODAL: SalesCommissionsModal -->
+    <div class="modal fade" id="salesCommissionsModal" tabindex="-1" aria-labelledby="salesCommissionsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title" id="salesCommissionsModalLabel">Detalle de ventas y comisiones</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="salesCommissionsModalContent">
+                    <!-- Replaced by AJAX from /dashboard/sales_commissions_breakdown -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECOND MODAL: CommissionDetailModal -->
+    <div class="modal fade" id="commissionDetailModal" tabindex="-1" aria-labelledby="commissionDetailModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title" id="commissionDetailModalLabel">Detalle de comision</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="commissionDetailModalContent">
+                    <!-- Replaced by AJAX from /dashboard/commission_detail/<broker_id>/<asset_id> -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if user_type == 'Admin' %}
+<!-- Some custom styling for the modals if desired -->
+<style>
+    #lateCustomersModal .modal-content,
+    #salesCommissionsModal .modal-content,
+    #commissionDetailModal .modal-content {
+        border-radius: 10px;
+        box-shadow: 0 0 15px rgba(0,0,0,0.5);
+    }
+    #lateCustomersModal .modal-header,
+    #salesCommissionsModal .modal-header,
+    #commissionDetailModal .modal-header {
+        border-bottom: 2px solid #f8f9fa;
+    }
+    #lateCustomersModal .modal-body,
+    #salesCommissionsModal .modal-body,
+    #commissionDetailModal .modal-body {
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+    
+  .custom-modal-title {
+    color: #000 !important;
+  }
+
+  #lateCustomersModal .modal-body table thead th {
+    color: #000 !important;
+  }      
+
+</style>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{% else %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{% endif %}
+
+<script>
+{% if user_type == 'Admin' %}
+(function () {
+    /* ---------- element handles ---------- */
+    const form       = document.getElementById('dateFilterForm');
+    const startInp   = document.getElementById('start_date');
+    const endInp     = document.getElementById('end_date');
+
+    const elPayments = document.getElementById('paymentsThisMonth');
+    const elCap      = document.getElementById('receivedCapital');
+    const elInt      = document.getElementById('receivedInterest');
+    const elLate     = document.getElementById('receivedLateFees');
+    const elTotal    = document.getElementById('receivedThisMonth');
+
+    /* ----- fetch & write KPI data ---------------------------------- */
+    function fetchPaymentMetrics () {
+        const url = `/dashboard/payment_metrics?start_date=${encodeURIComponent(startInp.value)}&end_date=${encodeURIComponent(endInp.value)}`;
+        fetch(url)
+            .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(d => {
+                elPayments.textContent = d.payments_this_range  ?? 0;
+                elCap.textContent      = d.received_capital     ?? '$0.00';
+                elInt.textContent      = d.received_interest    ?? '$0.00';
+                elLate.textContent     = d.received_late_fees   ?? '$0.00';
+                elTotal.textContent    = d.received_this_range  ?? '$0.00';
+            })
+            .catch(err => console.error('payment_metrics fetch failed:', err));
+    }
+
+    /* ----- fill Recent-Payments table ------------------------------ */
+    function fetchRecentPayments () {
+        const body = document.getElementById('recentPaymentsTbody');
+        if (!body) return;
+        fetch('/dashboard/recent_payments')
+            .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(list => {
+                body.innerHTML = '';
+                list.forEach(p => {
+                    body.insertAdjacentHTML('beforeend',
+                        `<tr>
+                           <td>${p.name} ${p.last_name}</td>
+                           <td>${p.payment_date}</td>
+                           <td>$${Number(p.amount).toLocaleString('en-US', {minimumFractionDigits:2})}</td>
+                           <td>${p.method}</td>
+                         </tr>`);
+                });
+            })
+            .catch(err => console.error('recent_payments fetch failed:', err));
+    }
+
+    /* first load */
+    document.addEventListener('DOMContentLoaded', () => {
+        fetchPaymentMetrics();
+        fetchRecentPayments();
+    });
+
+    /* Apply button */
+    form.addEventListener('submit', e => {
+        e.preventDefault();
+        fetchPaymentMetrics();
+    });
+
+    /* ----- late-customers calendar modal --------------------------- */
+document.addEventListener('DOMContentLoaded', () => {
+  fetchPaymentMetrics();
+  fetchRecentPayments();
+  fetchLatePayments();
+
+  const lateLink = document.getElementById('lateCustomersLink');
+  if (lateLink) {
+    lateLink.addEventListener('click', e => {
+      e.preventDefault();
+      fetch('/late_payments_calendar')
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(html => {
+          const container = document.getElementById('lateCustomersModalContent');
+          if (container) {
+            container.innerHTML = html;
+            new bootstrap.Modal(document.getElementById('lateCustomersModal')).show();
+          } else {
+            console.error('#lateCustomersModalContent not found');
+          }
+        })
+        .catch(err => console.error('late_payments_calendar fetch failed:', err));
+    });
+  }
+});
+
+})();
+{% endif %}
+
+/* ------------------------------------------------------------------ */
+/* universal helpers (both Admin & Broker)                            */
+/* ------------------------------------------------------------------ */
+
+/* 1) sales / commissions breakdown modal */
+function openSalesCommissionsModal () {
+    fetch('/dashboard/sales_commissions_breakdown')
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(html => {
+            document.getElementById('salesCommissionsModalContent').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('salesCommissionsModal')).show();
+        })
+        .catch(err => console.error('sales_commissions_breakdown fetch failed:', err));
+}
+
+/* 2) individual commission-detail modal */
+function openCommissionDetail (brokerId, assetId) {
+    fetch(`/dashboard/commission_detail/${brokerId}/${assetId}`)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(html => {
+            document.getElementById('commissionDetailModalContent').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('commissionDetailModal')).show();
+        })
+        .catch(err => console.error('commission_detail fetch failed:', err));
+}
+
+/* -------- fill ALL late-payments table -------- */
+function fetchLatePayments () {
+  const body = document.getElementById('latePaymentsTbody');
+  if (!body) return;
+
+  fetch('/dashboard/late_payments')
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(list => {
+      body.innerHTML = '';
+      list.forEach(p => {
+        const fmt = n => Number(n).toLocaleString('en-US', {minimumFractionDigits:2});
+        body.insertAdjacentHTML('beforeend', `
+          <tr>
+            <td>${p.name} ${p.last_name}</td>
+            <td>${p.payment_number}</td>
+            <td>${p.due_date}</td>
+            <td>$${fmt(p.capital)}</td>
+            <td>$${fmt(p.interest)}</td>
+            <td>$${fmt(p.fees)}</td>         <!-- NEW -->
+            <td>$${fmt(p.total_due)}</td>
+            <td>$${fmt(p.paid)}</td>
+            <td>$${fmt(p.balance)}</td>
+          </tr>
+        `);
+      });
+    })
+    .catch(err => console.error('late_payments fetch failed:', err));
+}
+
+// and in your first-load block:
+document.addEventListener('DOMContentLoaded', () => {
+  fetchPaymentMetrics();
+  fetchRecentPayments();
+  fetchLatePayments();    // 
+});
+
+
+// on DOM ready (alongside recent/fetchPaymentMetrics):
+document.addEventListener('DOMContentLoaded', () => {
+  fetchPaymentMetrics();
+  fetchRecentPayments();
+  fetchLateCustomers();
+});
+
+</script>
+
+
+{% endblock %}

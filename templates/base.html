@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Farallon PC - Sistema de Gestion{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark gradient-bg fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <img src="/static/img/logo.png" alt="Logo" height="40">
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#topNavbar" aria-controls="topNavbar" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="topNavbar">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="fas fa-user-circle me-1"></i> Perfil</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt me-1"></i> Salir</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="d-flex" id="wrapper">
+        <div class="bg-light border-right sidebar" id="sidebar-wrapper">
+            <div class="sidebar-heading text-center py-4 primary-text fs-4 fw-bold text-uppercase border-bottom">
+                <img src="/static/img/logo.png" alt="Logo" height="50">
+            </div>
+            <div class="list-group list-group-flush my-3">
+                {% if menu_items['dashboard'] %}
+                <a href="/dashboard" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page == 'dashboard' %}active{% endif %}">
+                    <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+                </a>
+                {% endif %}
+
+
+                {% if menu_items['calculator'] %}
+                <a href="/calc" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page == 'calculator' %}active{% endif %}">
+                    <i class="fas fa-calculator me-2"></i>Enviar Ofertas
+                </a>
+                {% endif %}
+                
+                <a href="/add_user" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page in ['add_user'] %}active{% endif %}">
+                    <i class="fas fa-calculator me-2"></i>Separar Unidad
+                </a>
+                
+                {% if menu_items['customers'] %}
+                <a href="/users_list" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page in ['users'] %}active{% endif %}">
+                    <i class="fas fa-users me-2"></i>Procesos De Ventas
+                </a>
+                {% endif %}
+
+                {% if menu_items['system_users'] %}
+                <a href="/system_users_list" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page in ['system_users'] %}active{% endif %}">
+                    <i class="fas fa-users me-2"></i>Agentes del Sistema
+                </a>
+                {% endif %}
+
+                {% if menu_items['legal'] %}
+                <a href="/legal_list" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page in ['legal'] %}active{% endif %}">
+                    <i class="fas fa-users me-2"></i>Legal
+                </a>
+                {% endif %}
+
+                {% if menu_items['payments'] %}
+                <a href="/soa" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page in ['payments', 'soa'] %}active{% endif %}">
+                    <i class="fas fa-users me-2"></i>Recibos & Pagos
+                </a>
+                {% endif %}
+
+                {% if menu_items['broker_payments'] %}
+                <a href="/broker_payments" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page in ['broker_payments', 'soa'] %}active{% endif %}">
+                    <i class="fas fa-users me-2"></i>Commisiones
+                </a>
+                {% endif %}
+                
+                {% if menu_items['inventory'] %}
+                <a href="/inventory_list" class="list-group-item list-group-item-action bg-transparent second-text fw-bold {% if active_page in ['inventory', 'inventory_list'] %}active{% endif %}">
+                    <i class="fas fa-users me-2"></i>Inventario
+                </a>
+                {% endif %}
+
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <div class="container-fluid mt-5 pt-4">
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/scripts.js"></script>
+</body>
+</html>

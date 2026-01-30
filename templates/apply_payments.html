@@ -1,0 +1,699 @@
+{% extends 'base.html' %}
+{% block title %}Aplicar Pago{% endblock %}
+{% block content %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<div class="container mt-5">
+  <!-- payment-type switch -->
+  <div class="mb-4">
+    <select id="paymentType" class="form-select">
+      {% if session['user_permissions'].get('Upload Payments', 'NO') == 'YES' %}
+        <option value="manual">Enviar un Pago</option>
+      {% endif %}
+      <option value="submitted" selected>Pagos Enviados</option>
+    </select>
+  </div>
+
+  <!-- ========== MANUAL PAYMENT SECTION ========== -->
+  <div id="manualPaymentSection" style="display: none;">
+    <div class="mb-4">
+      <a href="{{ url_for('soa') }}" class="btn btn-primary btn-sm">Volver al Estado de Cuentas</a>
+    </div>
+    <h2 class="mb-4">Aplicar Pago</h2>
+
+    <!-- user pick -->
+    <div class="mb-3">
+      <label class="form-label" for="userSelect">Seleccionar Usuario</label>
+      <select id="userSelect" class="form-select">
+        <option selected disabled>Elija un usuario</option>
+        {% for user in users %}
+          <option value="{{ user.id }}">{{ user.name }} {{ user.last_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- loan pick -->
+    <div class="mb-3" id="assetContainer" style="display:none;">
+      <label class="form-label" for="assetSelect">Seleccionar Pr&eacute;stamo&nbsp;(ID)</label>
+      <select id="assetSelect" class="form-select">
+        <option selected disabled>Elija un pr&eacute;stamo</option>
+      </select>
+    </div>
+
+    <!-- basic fields -->
+    <div class="mb-3" id="paymentDateContainer" style="display:none;">
+      <label class="form-label" for="paymentDate">Fecha de Pago</label>
+      <input id="paymentDate" type="date" class="form-control" required>
+    </div>
+
+    <div class="mb-3" id="currencyContainer" style="display:none;">
+      <label class="form-label" for="currencySelect">Moneda</label>
+      <select id="currencySelect" class="form-select">
+        <option value="USD" selected>USD</option>
+        <option value="RD">RD</option>
+      </select>
+    </div>
+
+    <div class="mb-3" id="amountContainer" style="display:none;">
+      <label class="form-label" for="amountInput">Monto</label>
+      <input id="amountInput" type="number" step="0.01" min="0" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">M&eacute;todo de Pago</label>
+      <select name="payment_method" class="form-select" required>
+        <option value="">-- Seleccione --</option>
+        <option value="Cash">Efectivo</option>
+        <option value="Check">Cheque</option>
+        <option value="Local Wire">Transferencia Local</option>
+        <option value="International Wire">Transferencia Internacional</option>
+      </select>
+    </div>
+
+    <div class="mb-3" id="receiptUploadContainer" style="display:none;">
+      <label class="form-label" for="receiptInput">Subir Recibo</label>
+      <input id="receiptInput" type="file" class="form-control" accept="image/jpeg,image/png,application/pdf" required>
+    </div>
+
+    <div id="paymentDetailsContainer" style="display:none;">
+      <button id="confirmPayment" class="btn btn-primary">Subir Recibo</button>
+    </div>
+  </div>
+
+  <!-- ========== SUBMITTED PAYMENTS SECTION ========== -->
+  <div id="submittedPaymentsSection" style="display:none;">
+    <h2 class="mb-3">Pagos Enviados</h2>
+    <div id="submittedPaymentsContainer"></div>
+  </div>
+</div>
+
+<!-- ===== preview modal ===== -->
+<div class="modal fade" id="documentModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Vista Previa del Documento</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center"><img id="documentPreview" class="img-fluid" alt="Vista previa"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== apply-payment modal ===== -->
+<div class="modal fade" id="applyModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Cuotas Impagas</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div id="applyBody" class="modal-body"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== late-fee confirm modal ===== -->
+<div class="modal fade" id="lateFeeConfirm" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Recalcular cuota</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p id="lateFeeMsg" class="mb-0"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="lateFeeCancel" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button id="lateFeeApply"  class="btn btn-primary">Aplicar pago</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== reject-memo modal ===== -->
+<div class="modal fade" id="rejectMemoModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Rechazar Recibo</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label" for="rejectMemoText">Motivo / Nota</label>
+        <textarea id="rejectMemoText" class="form-control" rows="4" placeholder="Escriba la raz&oacute;n de rechazo." required></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button id="rejectMemoSave" class="btn btn-danger">Rechazar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<style>
+  .thumb-container{width:150px;height:150px;overflow:hidden;background:#f0f0f0;display:flex;align-items:center;justify-content:center}
+  .thumb-container img,.pdf-icon{width:150px;height:150px;object-fit:cover;cursor:pointer}
+  .doc-card{cursor:pointer}
+  .badge-orange{background-color:#fd7e14;color:#fff}
+  .late-row{background-color:#ffe5e5;}
+</style>
+<script>
+  const IS_ADMIN = {{ 'true' if viewer_type == 'Admin' else 'false' }};
+  console.log('IS_ADMIN:', IS_ADMIN);
+</script>
+<script>
+  const userPermissions = {{ session['user_permissions'] | tojson }};
+  console.log('User Permissions:', userPermissions);
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+/* visitor privileges  provided by Flask */
+const IS_ADMIN = {{ 'true' if viewer_type == 'Admin' else 'false' }} ;
+
+/* ========= references ========= */
+const userSelect     = document.getElementById('userSelect');
+const assetSelect    = document.getElementById('assetSelect');
+const paymentDate    = document.getElementById('paymentDate');
+const currencySelect = document.getElementById('currencySelect');
+const amountInput    = document.getElementById('amountInput');
+const receiptInput   = document.getElementById('receiptInput');
+const paymentTypeSel = document.getElementById('paymentType');
+
+const manualSection  = document.getElementById('manualPaymentSection');
+const submittedSec   = document.getElementById('submittedPaymentsSection');
+const dateC = document.getElementById('paymentDateContainer');
+const currC = document.getElementById('currencyContainer');
+const amtC  = document.getElementById('amountContainer');
+const fileC = document.getElementById('receiptUploadContainer');
+const assetC= document.getElementById('assetContainer');
+const detC  = document.getElementById('paymentDetailsContainer');
+const uploadBtn      = document.getElementById('confirmPayment');
+
+let selectedUserId=null, selectedAssetId=null;
+
+/* ========= helpers ========= */
+const num = v => parseFloat(String(v).replace(/,/g,''))||0;
+const dObj= s => new Date(s);
+
+const thumb = (url,fn)=>{
+  const ext = fn.split('.').pop().toLowerCase();
+  if(['jpg','jpeg','png'].includes(ext))return'<img src="'+url+'" alt="miniatura">';
+  if(ext==='pdf')return'<img class="pdf-icon" src="https://upload.wikimedia.org/wikipedia/commons/8/87/PDF_file_icon.svg">';
+  return'<div>Sin vista previa</div>';
+};
+
+const badgeStatus=d=>{
+  const bal=num(d.balance||d.payment_amount);
+  const orig=num(d.payment_amount);
+  if(d.status==='rejected')return'<span class="badge bg-danger float-end">Rechazado</span>';
+  if(d.status==='in review')return'<span class="badge badge-orange float-end">En revisi&oacute;n</span>';
+  if(bal===0)return'<span class="badge bg-success float-end">Aplicado</span>';
+  if(bal===orig)return'<span class="badge bg-warning text-dark">Pendiente de aplicar</span>';
+  return'<span class="badge bg-info text-dark">Aplicado parcialmente</span>';
+};
+
+/* ========= switch between sections ========= */
+async function loadSubmitted(){
+  try{
+    const r=await fetch('/get_all_submitted_payments');const arr=await r.json();
+    renderSubmittedPayments(arr);
+  }catch{alert('No se pudieron cargar los pagos enviados.');}
+}
+paymentTypeSel.addEventListener('change',()=>{
+  const sub=paymentTypeSel.value==='submitted';
+  manualSection.style.display=sub?'none':'block';
+  submittedSec.style.display=sub?'block':'none';
+  if(sub)loadSubmitted();
+});
+if(paymentTypeSel.value==='submitted'){manualSection.style.display='none';submittedSec.style.display='block';loadSubmitted();}
+
+/* ========= manual upload ========= */
+userSelect.addEventListener('change',async()=>{
+  selectedUserId=userSelect.value;selectedAssetId=null;
+  [assetC,dateC,currC,amtC,fileC,detC].forEach(div=>div.style.display='none');
+  if(!selectedUserId)return;
+  assetSelect.innerHTML='<option selected disabled>Cargando...</option>';
+  try{
+    const r=await fetch('/get_user_assets/'+selectedUserId);const arr=await r.json();
+    if(!Array.isArray(arr)||!arr.length){
+      assetSelect.innerHTML='<option selected disabled>No se encontraron pr&eacute;stamos</option>';return;
+    }
+    assetSelect.innerHTML='<option selected disabled>Elija un pr&eacute;stamo</option>'+arr.map(a=>'<option value="'+a.id+'">'+a.label+'</option>').join('');
+    assetC.style.display='block';
+  }catch{
+    assetSelect.innerHTML='<option selected disabled>Error al cargar pr&eacute;stamos</option>';
+  }
+});
+assetSelect.addEventListener('change',()=>{
+  selectedAssetId=assetSelect.value;
+  const show=!!selectedAssetId;
+  [dateC,currC,amtC,fileC,detC].forEach(div=>div.style.display=show?'block':'none');
+});
+
+/* upload */
+uploadBtn.addEventListener('click',async()=>{
+  if(!selectedUserId)return alert('Seleccione un usuario.');
+  if(!selectedAssetId)return alert('Seleccione un pr&eacute;stamo.');
+  if(!paymentDate.value)return alert('Elija una fecha de pago.');
+  if(!amountInput.value||+amountInput.value<=0)return alert('Ingrese un monto v&aacute;lido.');
+  if(!receiptInput.files[0])return alert('Adjunte el recibo.');
+  const fd=new FormData();
+  fd.append('user_id',selectedUserId);
+  fd.append('asset_id',selectedAssetId);
+  fd.append('payment_date',paymentDate.value);
+  fd.append('currency',currencySelect.value);
+  fd.append('amount',amountInput.value);
+  fd.append('payment_method',document.querySelector('select[name="payment_method"]').value);
+  fd.append('receipt',receiptInput.files[0]);
+  try{
+    const r=await fetch('/upload_payment_receipts',{method:'POST',body:fd});
+    const j=await r.json();
+    if(r.ok){alert(j.message||'Subido.');location.reload();}
+    else    {alert(j.error  ||'La carga fall&oacute;.');}
+  }catch{alert('Error de red.');}
+});
+
+/* ======================= FIXED: ONLY TRANSLATE VISIBLE TEXT ======================= */
+function renderSubmittedPayments(docs) {
+  const c = document.getElementById('submittedPaymentsContainer');
+  if (!docs.length) {
+    c.innerHTML = '<p>No hay pagos enviados.</p>';
+    return;
+  }
+  c.innerHTML = '';
+
+  const sortAsc = (a, b) => dObj(a.payment_date) - dObj(b.payment_date);
+  const inRev = docs.filter(d => d.status === 'in review').sort(sortAsc);
+  const conf  = docs.filter(d => d.status === 'confirmed').sort(sortAsc);
+  const rej   = docs.filter(d => d.status === 'rejected').sort(sortAsc);
+
+  // Keep stable English keys for IDs; show Spanish titles to users
+  const titleDisplay = {
+    'In Review': 'En revisi&oacute;n',
+    'Confirmed': 'Confirmados',
+    'Rejected' : 'Rechazados'
+  };
+
+  const addSec = (key, list) => {
+    if (!list.length) return null;
+    const display = titleDisplay[key] || key;  // visible text only
+    c.insertAdjacentHTML(
+      'beforeend',
+      '<h4 class="mt-4">' + display + '</h4><div class="row g-3" id="row-' + key + '"></div>'
+    );
+    return document.getElementById('row-' + key);
+  };
+
+  const rIn = addSec('In Review', inRev);
+  const rCo = addSec('Confirmed', conf);
+  const rRe = addSec('Rejected', rej);
+
+  const card = (d, inner) => {
+    const late = d.late ? '<span class="badge bg-danger me-1">Atrasado</span>' : '<span class="badge bg-success me-1">Al d&iacute;a</span>';
+    return (
+      '<div class="col-12"><div class="card doc-card mb-3">' +
+        '<div class="row g-0" onclick="openModal(\'' + d.url + '\')">' +
+          '<div class="col-4 d-flex align-items-center justify-content-center">' +
+            '<div class="thumb-container">' + thumb(d.url, d.filename) + '</div>' +
+          '</div>' +
+          '<div class="col-8"><div class="card-body">' +
+            badgeStatus(d) +
+            '<h6 class="card-title mb-1">' + d.user_name + '</h6>' +
+            late +
+            '<div class="small text-muted">' +
+              'Fecha: ' + d.payment_date + '<br>' +
+              'M&eacute;todo: ' + (d.payment_method || 'N/D') + '<br>' +
+              'Monto: $' + d.payment_amount +
+            '</div>' + inner +
+          '</div></div>' +
+        '</div>' +
+      '</div></div>'
+    );
+  };
+
+  const commonBtns = (d) => {
+    let buttonsHTML = '';
+    if (userPermissions['Delete/Reject Receipts'] === 'YES' && IS_ADMIN) {
+      buttonsHTML += `
+        <button class="btn btn-danger btn-sm mt-2 ms-2" onclick="event.stopPropagation();rejectSubmittedPayment(${d.user_id}, ${d.id});">Rechazar</button>
+        <button class="btn btn-outline-danger btn-sm mt-2 ms-2" onclick="event.stopPropagation();deleteSubmittedPayment(${d.user_id}, ${d.id});">Eliminar</button>`;
+    }
+
+    if (userPermissions['Approve Payments'] === 'YES' && d.status === 'in review') {
+      buttonsHTML += `
+        <button class="btn btn-success btn-sm mt-2" onclick="event.stopPropagation();confirmReceipt(${d.user_id}, ${d.id}, ${num(d.payment_amount).toFixed(2)}, ${d.asset_id});">Confirmar</button>`;
+    }
+
+    if (userPermissions['Apply Payments'] === 'YES' && d.status === 'confirmed') {
+      buttonsHTML += `
+        <button class="btn btn-primary btn-sm mt-2" onclick="event.stopPropagation();applyPaymentModal(${d.user_id}, ${d.id}, ${num(d.payment_amount).toFixed(2)}, ${d.asset_id});">Aplicar Pago</button>`;
+    }
+
+    return buttonsHTML;
+  };
+
+  inRev.forEach(d => { rIn && rIn.insertAdjacentHTML('beforeend', card(d, commonBtns(d))); });
+  conf.forEach(d => {
+    const info = `<div class="small text-muted mt-1">Aplicado: $<span id="applied-${d.id}">${d.applied}</span><br>Saldo: $<span id="balance-${d.id}">${d.balance}</span></div>`;
+    rCo && rCo.insertAdjacentHTML('beforeend', card(d, info + commonBtns(d)));
+  });
+  rej.forEach(d => { rRe && rRe.insertAdjacentHTML('beforeend', card(d, commonBtns(d))); });
+}
+
+window.renderSubmittedPayments = renderSubmittedPayments;
+/* ===================== /FIX ===================== */
+
+
+/* =======================================================================
+   BACK-END ACTION HELPERS
+======================================================================= */
+window.confirmReceipt = async (uid, rid, amt, aid) => {
+  try {
+    const r = await fetch('/approve_submitted_payment/' + uid + '/' + rid + '?asset_id=' + aid,
+                          { method: 'POST' });
+    const j = await r.json();
+    if (!r.ok) return alert(j.error || 'No se pudo confirmar.');
+    applyPaymentModal(uid, rid, amt, aid);
+  } catch { alert('Error al confirmar el recibo.'); }
+};
+
+/* ---------- REJECT with memo ---------- */
+window.rejectSubmittedPayment = (uid, rid) => {
+  const memoBox   = document.getElementById('rejectMemoText');
+  const saveBtn   = document.getElementById('rejectMemoSave');
+  const modalEl   = document.getElementById('rejectMemoModal');
+  const bsModal   = new bootstrap.Modal(modalEl);
+
+  memoBox.value = '';
+  bsModal.show();
+
+  const handler = async () => {
+    const memo = memoBox.value.trim();
+    if (!memo) return alert('Por favor escriba una nota.');
+
+    try {
+      const r = await fetch(`/reject_submitted_payment/${uid}/${rid}`, {
+        method : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body   : JSON.stringify({ memo })
+      });
+      const j = await r.json();
+      if (r.ok) {
+        alert(j.message || 'Recibo rechazado.');
+        location.reload();
+      } else {
+        alert(j.error || 'Error al rechazar.');
+      }
+    } catch { alert('Error de red / servidor.'); }
+    saveBtn.removeEventListener('click', handler);
+    bsModal.hide();
+  };
+  saveBtn.addEventListener('click', handler, { once: true });
+};
+
+window.deleteSubmittedPayment = async (uid, rid) => {
+  if (!confirm('&iquest;Eliminar permanentemente este registro de pago?')) return;
+  try {
+    const r = await fetch('/delete_submitted_payment/' + uid + '/' + rid, { method: 'DELETE' });
+    const j = await r.json();
+    if (r.ok) { alert(j.message || 'Eliminado.'); location.reload(); }
+    else       alert(j.error   || 'La eliminaci&oacute;n fall&oacute;.');
+  } catch { alert('Error del servidor al eliminar.'); }
+};
+
+/* =======================================================================
+   APPLY-PAYMENT MODAL
+======================================================================= */
+function applyPaymentModal(userId, receiptId, receiptAmt, assetId) {
+  fetch('/get_asset_unpaid/' + assetId + '?receipt_id=' + receiptId)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => buildAndShowModal(userId, receiptId, receiptAmt, assetId, d))
+    .catch(() => alert('No se pudo cargar las cuotas.'));
+}
+window.applyPaymentModal = applyPaymentModal;
+
+/* ===============================================================
+   Build the instalment-application modal and wire all handlers
+   =============================================================== */
+function buildAndShowModal(userId, receiptId, receiptAmount, assetId, data) {
+  document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+
+  const list     = data.unpaid_installs || [];
+  let appliedSum = num(data.total_applied_this_receipt || '0');
+  let remaining  = receiptAmount - appliedSum;
+
+  let html =
+    '<div class="d-flex justify-content-between mb-3">' +
+      '<div><strong>Recibo:</strong> $' + receiptAmount.toFixed(2) + '</div>' +
+      '<div><strong>Aplicado:</strong> <span id="appliedSum">' + appliedSum.toFixed(2) + '</span></div>' +
+      '<div><strong>Saldo:</strong> <span id="balanceSum">' + remaining.toFixed(2) + '</span></div>' +
+    '</div>' +
+    '<table class="table table-sm"><thead>' +
+      '<tr><th>No.</th><th>Vencimiento</th><th>Total a Pagar</th><th>Estado</th>' +
+          '<th>Cargos</th><th>Acci&oacute;n</th><th>Aplicado</th><th>Saldo</th></tr>' +
+    '</thead><tbody>';
+
+  list.forEach((p, i) => {
+    const total      = num(p.total_due);
+    const mine       = num(p.applied_this_receipt);
+    const appliedAll = num(p.applied_all_receipts);
+    const balAll     = num(p.balance_all);
+    const hasFees    = Array.isArray(p.late_fee_days) && p.late_fee_days.length;
+
+    let statusLabel;
+    if (balAll === 0)        statusLabel = hasFees ? 'Pagado (Atraso)' : 'Pagado';
+    else if (appliedAll > 0) statusLabel = 'Parcialmente Pagado';
+    else                     statusLabel = p.late ? 'Atrasado' : 'Al d&iacute;a';
+
+    const badgeClass = {
+      'Pagado'               : 'bg-success',
+      'Pagado (Atraso)'      : 'bg-warning text-dark',
+      'Parcialmente Pagado'  : 'bg-primary',
+      'Atrasado'             : 'bg-danger',
+      'Al d&iacute;a'         : 'bg-success'
+    }[statusLabel] || 'bg-success';
+
+    const anyNotExempt = hasFees && p.late_fee_days.some(f => f.exempto !== 'yes');
+    const feeBtn = hasFees && userPermissions['Exempt Late Fees'] === 'YES' 
+      ? '<button class="btn btn-warning btn-sm toggle-all-fees" ' +
+          'data-pno="' + p.payment_number + '" data-asset-id="' + assetId + '">' +
+          (anyNotExempt ? 'Eximir Todo' : 'Revertir Exenci&oacute;n') + '</button>'
+      : '';
+
+    let actionCol;
+    if (mine > 0) {
+      actionCol =
+        '<button class="btn btn-sm btn-secondary btn-apply" ' +
+          'data-pno="' + p.payment_number + '" data-total="' + total + '" ' +
+          'data-applied="' + mine + '" data-balance="' + balAll + '" ' +
+          'data-receipt-id="' + receiptId + '">Cancelar</button>';
+    } else if (balAll === 0) {
+      actionCol = '<span class="badge bg-warning text-dark">Aplicado</span>';
+    } else {
+      actionCol =
+        '<button class="btn btn-sm btn-success btn-apply" ' +
+          'data-pno="' + p.payment_number + '" data-total="' + total + '" ' +
+          'data-applied="0" data-balance="' + balAll + '" ' +
+          'data-receipt-id="' + receiptId + '">Aplicar</button>';
+    }
+
+    html +=
+      '<tr class="collapse-row" data-target="fees' + i + '">' +
+        '<td>' + p.payment_number + '</td>' +
+        '<td>' + p.due_date + '</td>' +
+        '<td>$' + p.total_due + '</td>' +
+        '<td><span class="badge ' + badgeClass + '">' + statusLabel + '</span></td>' +
+        '<td>' + feeBtn + '</td>' +
+        '<td>' + actionCol + '</td>' +
+        '<td class="applied-cell">' + appliedAll.toFixed(2) + '</td>' +
+        '<td class="balance-cell">' + balAll.toFixed(2) + '</td>' +
+      '</tr>';
+
+    if (hasFees) {
+      html +=
+        '<tr class="fee-row fees' + i + '" style="display:none;"><td colspan="8">' +
+          '<table class="table table-sm mb-0"><thead>' +
+            '<tr><th>Fecha</th><th>Recargo</th><th>&iquest;Exento?</th><th>Acci&oacute;n</th></tr>' +
+          '</thead><tbody>';
+      p.late_fee_days.forEach(f => {
+        const feeDisplay = f.exempto === 'yes' ? '0.00' : num(f.fee).toFixed(2);
+        html +=
+          '<tr>' +
+            '<td>' + f.date + '</td>' +
+            '<td>$' + feeDisplay + '</td>' +
+            '<td>' + (f.exempto === 'yes' ? 'S&iacute;' : 'No') + '</td>' +
+            (userPermissions['Exempt Late Fees'] === 'YES' 
+              ? '<td><button class="btn btn-secondary btn-sm toggle-fee" ' +
+                'data-pno="' + p.payment_number + '" ' +
+                'data-fee-date="' + f.date + '" ' +
+                'data-asset-id="' + assetId + '">' +
+                (f.exempto === 'yes' ? 'Revertir Exenci&oacute;n' : 'Eximir') +
+              '</button></td>' 
+              : '') +
+          '</tr>';
+      });
+      html += '</tbody></table></td></tr>';
+    }
+  });
+
+  html += '</tbody></table>';
+  document.getElementById('applyBody').innerHTML = html;
+
+  (function injectCapitalBtn () {
+    const header = document.querySelector('#applyModal .modal-header');
+    if (header && !header.querySelector('#applyCapitalBtn')) {
+      const btn = document.createElement('button');
+      btn.id          = 'applyCapitalBtn';
+      btn.className   = 'btn btn-outline-primary btn-sm ms-2';
+      btn.textContent = 'Aporte a Capital';
+      header.appendChild(btn);
+
+      btn.addEventListener('click', async () => {
+        if (!confirm(
+          'Esto aplicar&aacute; el saldo restante del recibo &Uacute;NICAMENTE al capital y ' +
+          'establecer&aacute; el inter&eacute;s en 0 para la mayor cantidad de cuotas posible. ' +
+          'Esta acci&oacute;n es irreversible.\n&iquest;Continuar?')) {
+          return;
+        }
+
+        try {
+          const res = await fetch('/apply_capital_payment', {
+            method : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body   : JSON.stringify({
+              user_id   : userId,
+              asset_id  : assetId,
+              receipt_id: receiptId
+            })
+          });
+          const j = await res.json();
+          if (res.ok && j.success) {
+            alert(j.message || 'Pago a capital aplicado.');
+            document.querySelector('#applyModal .btn-close')?.click();
+          } else {
+            alert(j.error || 'El servidor rechaz&oacute; la solicitud.');
+          }
+        } catch {
+          alert('Error de red / servidor al aplicar pago a capital.');
+        }
+      });
+    }
+  })();
+
+  const modalEl = document.getElementById('applyModal');
+  modalEl.addEventListener('hidden.bs.modal', () => {
+    document.body.classList.remove('modal-open');
+    document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+    location.reload();
+  }, { once: true });
+  new bootstrap.Modal(modalEl).show();
+
+  document.querySelectorAll('#applyBody .btn-apply').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const pno    = btn.dataset.pno;
+      const mine   = num(btn.dataset.applied);
+      const balAll = num(btn.dataset.balance);
+      const cancel = mine > 0;
+
+      let amt;
+      if (cancel) {
+        amt = mine;
+      } else {
+        amt = Math.min(remaining, balAll);
+        if (amt <= 0) return;
+        remaining -= amt;
+      }
+
+      const url  = cancel ? '/cancel_allocation' : '/allocate_from_receipt';
+      const body = JSON.stringify({
+        user_id       : userId,
+        asset_id      : assetId,
+        receipt_id    : receiptId,
+        payment_number: pno,
+        amount        : amt
+      });
+
+      fetch(url, { method: 'POST',
+                   headers: { 'Content-Type': 'application/json' },
+                   body })
+        .then(r => r.json())
+        .then(j => {
+          if (!j.success) {
+            alert(j.msg || 'Error del servidor');
+            if (!cancel) remaining += amt;
+            return;
+          }
+          applyPaymentModal(userId, receiptId, receiptAmount, assetId);
+        })
+        .catch(() => {
+          alert('Error de red');
+          if (!cancel) remaining += amt;
+        });
+    });
+  });
+
+  document.querySelectorAll('#applyBody .collapse-row').forEach(tr => {
+    tr.addEventListener('click', e => {
+      if (e.target.closest('button')) return;
+      document.querySelectorAll('#applyBody .' + tr.dataset.target)
+              .forEach(r => r.style.display =
+                r.style.display === 'table-row' ? 'none' : 'table-row');
+    });
+  });
+
+  document.querySelectorAll('#applyBody .toggle-all-fees').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      fetch('/toggle_all_fees', {
+        method : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body   : JSON.stringify({
+          asset_id      : btn.dataset.assetId,
+          payment_number: btn.dataset.pno
+        })
+      })
+      .then(r => r.json())
+      .then(d => {
+        if (d.success)
+          applyPaymentModal(userId, receiptId, receiptAmount, assetId);
+        else
+          alert('Error al alternar los recargos.');
+      });
+    });
+  });
+
+  document.querySelectorAll('#applyBody .toggle-fee').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      fetch('/toggle_fee', {
+        method : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body   : JSON.stringify({
+          asset_id      : btn.dataset.assetId,
+          payment_number: btn.dataset.pno,
+          fee_date      : btn.dataset.feeDate
+        })
+      })
+      .then(r => r.json())
+      .then(d => {
+        if (d.success)
+          applyPaymentModal(userId, receiptId, receiptAmount, assetId);
+        else
+          alert('Error al alternar el recargo.');
+      });
+    });
+  });
+}
+
+
+}); /* DOMContentLoaded */
+</script>
+
+
+{% endblock %}

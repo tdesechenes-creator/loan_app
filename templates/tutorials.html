@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Farallon Punta Cana - Tutoriales del Portal Administrativo</title>
+  <meta name="description" content="Tutoriales en video del portal administrativo de Farallon Punta Cana. Capitulo 1, 2 y 3 con pasos claros." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root{
+      --navy: #0b2f49;
+      --gold: #b08a3c;
+      --ink:  #0b2f49;
+      --muted:#5c6770;
+      --bg:   #ffffff;
+      --shadow: 0 18px 40px rgba(0,0,0,0.12);
+      --r: 14px;
+      --max: 1180px;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Montserrat, Arial, Helvetica, sans-serif;
+    }
+    a{ color: inherit; text-decoration:none; }
+    img{ max-width:100%; display:block; }
+    .wrap{ width:min(var(--max), 100%); margin:0 auto; padding: 0 18px; }
+
+    /* Top nav */
+    .topbar{
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #fff;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+    .topbar .row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 16px;
+      padding: 14px 0;
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      gap: 12px;
+      min-width: 220px;
+    }
+    .brand .mark{
+      width: 54px;
+      height: 44px;
+      border-radius: 8px;
+      background: var(--navy);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      box-shadow: 0 10px 18px rgba(0,0,0,0.10);
+      overflow:hidden;
+    }
+    .brand .mark img{
+      width: 44px;
+      height: 34px;
+      object-fit: contain;
+    }
+    .brand .text{
+      display:flex;
+      flex-direction:column;
+      line-height:1.05;
+    }
+    .brand .text .t1{
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.2px;
+    }
+    .brand .text .t2{
+      font-size: 11.5px;
+      color: rgba(11,47,73,0.65);
+      margin-top: 4px;
+    }
+
+    .nav{
+      display:flex;
+      align-items:center;
+      gap: 22px;
+      flex-wrap:wrap;
+      justify-content:center;
+    }
+    .nav a{
+      font-size: 12px;
+      letter-spacing: 0.8px;
+      font-weight: 700;
+      color: rgba(11,47,73,0.72);
+      text-transform: uppercase;
+    }
+    .nav a:hover{ color: var(--gold); }
+
+    .btn-contact{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding: 12px 22px;
+      border-radius: 4px;
+      background: var(--navy);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 10px 18px rgba(0,0,0,0.12);
+      white-space:nowrap;
+    }
+    .btn-contact:hover{ background: #0a2940; }
+
+    /* Hero */
+    .hero{
+      background:
+        radial-gradient(900px 520px at 20% 10%, rgba(255,255,255,0.10), rgba(255,255,255,0) 60%),
+        radial-gradient(900px 520px at 85% 10%, rgba(176,138,60,0.18), rgba(176,138,60,0) 62%),
+        linear-gradient(180deg, #0b2f49 0%, #0b2f49 100%);
+      color:#fff;
+      position:relative;
+      overflow:hidden;
+    }
+    .hero::before{
+      content:"";
+      position:absolute;
+      inset: 0;
+      opacity: 0.30;
+      background-image:
+        linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events:none;
+    }
+    .hero .wrap{
+      position:relative;
+      padding: 44px 18px 54px;
+    }
+    .hero .kicker{
+      display:inline-block;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.92);
+      background: rgba(255,255,255,0.06);
+    }
+    .hero h1{
+      margin: 14px 0 10px;
+      font-size: 36px;
+      line-height: 1.12;
+      letter-spacing: -0.3px;
+      font-weight: 800;
+    }
+    .hero p{
+      margin: 0;
+      max-width: 90ch;
+      color: rgba(255,255,255,0.86);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .hero .cta{
+      margin-top: 18px;
+      display:flex;
+      gap: 12px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+    .btn-gold{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding: 12px 18px;
+      background: var(--gold);
+      color:#fff;
+      font-weight: 800;
+      border-radius: 4px;
+      box-shadow: 0 12px 22px rgba(0,0,0,0.14);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+    .btn-gold:hover{ background: #a87f35; }
+    .btn-outline{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding: 12px 18px;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 4px;
+      color:#fff;
+      font-weight: 800;
+      background: rgba(255,255,255,0.06);
+    }
+    .btn-outline:hover{ background: rgba(255,255,255,0.10); }
+
+    /* Intro */
+    .intro{
+      padding: 34px 0 26px;
+      background:#fff;
+    }
+    .intro .center{
+      text-align:center;
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    .intro h2{
+      margin:0;
+      font-size: 30px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .intro p{
+      margin: 10px auto 0;
+      color: rgba(11,47,73,0.70);
+      font-size: 13.5px;
+      line-height: 1.7;
+      max-width: 90ch;
+    }
+    .intro .subline{
+      margin-top: 14px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.2px;
+    }
+    .down-arrows{
+      width: 56px;
+      margin: 18px auto 0;
+    }
+    .down-arrows svg{ display:block; width:56px; height:34px; }
+
+    /* Navy band WITHOUT diagonals */
+    .band{
+      background: var(--navy);
+      padding: 40px 0 46px;
+    }
+
+    /* One tutorial per row */
+    .tutorial-list{
+      display:flex;
+      flex-direction:column;
+      gap: 18px;
+    }
+
+    .tutorial{
+      background:#fff;
+      border-radius: 6px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .tutorial .head{
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+      background: #fbfbfb;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 12px;
+      flex-wrap:wrap;
+    }
+    .tutorial .left{
+      display:flex;
+      flex-direction:column;
+      gap: 6px;
+      min-width: 260px;
+    }
+    .tutorial .cap{
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: rgba(11,47,73,0.70);
+      font-weight: 800;
+    }
+    .tutorial .title{
+      font-weight: 800;
+      color: var(--ink);
+      font-size: 16px;
+      letter-spacing: 0.1px;
+    }
+    .tutorial .meta{
+      font-size: 12px;
+      color: rgba(11,47,73,0.60);
+      font-weight: 600;
+    }
+    .tutorial .chip{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(176,138,60,0.55);
+      color: rgba(11,47,73,0.75);
+      background: rgba(176,138,60,0.08);
+      font-weight: 800;
+      font-size: 12px;
+      white-space:nowrap;
+    }
+
+    .tutorial .body{
+      padding: 16px;
+      display:grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 16px;
+      align-items:start;
+    }
+    @media (max-width: 980px){
+      .tutorial .body{ grid-template-columns: 1fr; }
+    }
+
+    .tutorial .desc{
+      font-size: 13px;
+      line-height: 1.7;
+      color: rgba(11,47,73,0.72);
+      margin: 0;
+    }
+
+    .player video{
+      width: 100%;
+      height: auto;
+      display:block;
+      background:#000;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.10);
+    }
+
+    .actions{
+      margin-top: 12px;
+      display:flex;
+      gap: 10px;
+      flex-wrap:wrap;
+    }
+    .btn-small{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding: 10px 12px;
+      border-radius: 4px;
+      font-weight: 800;
+      font-size: 12px;
+      border: 1px solid rgba(0,0,0,0.10);
+      background: #fff;
+      color: var(--ink);
+    }
+    .btn-small:hover{ background:#f6f7f8; }
+    .btn-small.gold{
+      background: var(--gold);
+      border-color: rgba(0,0,0,0.08);
+      color:#fff;
+    }
+    .btn-small.gold:hover{ background:#a87f35; }
+
+    /* Steps */
+    .steps{
+      padding: 54px 0 64px;
+      background:#fff;
+    }
+    .steps .title{
+      text-align:center;
+      max-width: 980px;
+      margin: 0 auto 28px;
+    }
+    .steps .title h3{
+      margin:0;
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .steps .title p{
+      margin: 10px auto 0;
+      color: rgba(11,47,73,0.70);
+      font-size: 13.5px;
+      line-height: 1.7;
+      max-width: 90ch;
+    }
+    .steps .row{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18uticket"
+      align-items:stretch;
+    }
+    @media (max-width: 980px){
+      .steps .row{ grid-template-columns: 1fr; }
+    }
+    .step-card{
+      border: 2px solid rgba(176,138,60,0.75);
+      border-radius: 14px;
+      padding: 18px 18px 16px;
+      text-align:center;
+      background:#fff;
+    }
+    .step-card .snum{
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      color: rgba(11,47,73,0.70);
+    }
+    .step-card .stitle{
+      margin-top: 8px;
+      font-weight: 800;
+      font-size: 20px;
+      color: var(--ink);
+    }
+    .step-card .sdesc{
+      margin: 10px 0 14px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: rgba(11,47,73,0.72);
+      min-height: 54px;
+    }
+    .step-card .sbtn{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding: 10px 16px;
+      background: var(--gold);
+      border-radius: 4px;
+      color:#fff;
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .step-card .sbtn:hover{ background:#a87f35; }
+
+    /* Footer */
+    .footer{
+      background: #fff;
+      border-top: 1px solid rgba(0,0,0,0.08);
+      padding: 18px 0 26px;
+      color: rgba(11,47,73,0.65);
+      font-size: 12px;
+    }
+    .footer .row{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap: 16px;
+      flex-wrap:wrap;
+    }
+    .footer .links{
+      display:flex;
+      gap: 14px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .footer .links a{
+      color: rgba(11,47,73,0.70);
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+    .footer .links a:hover{ color: var(--gold); }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="row">
+        <a class="brand" href="https://www.farallonpc.com/" target="_blank" rel="noopener">
+          <span class="mark">
+            <img src="https://app.farallonpc.com/static/img/logo.png" alt="Farallon Punta Cana" />
+          </span>
+          <span class="text">
+            <span class="t1">Farallon Punta Cana</span>
+            <span class="t2">Tutoriales - Portal Administrativo</span>
+          </span>
+        </a>
+
+        <nav class="nav" aria-label="Menu">
+          <a href="#inicio">Inicio</a>
+          <a href="#tutoriales">Tutoriales</a>
+          <a href="#pasos">Pasos</a>
+        </nav>
+
+        <a class="btn-contact" href="https://www.farallonpc.com/contacto/" target="_blank" rel="noopener">Contactar</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero" id="inicio">
+    <div class="wrap">
+      <span class="kicker">Centro de ayuda</span>
+      <h1>Tutoriales del Portal Administrativo</h1>
+      <p>
+        Esta pagina contiene los videos oficiales para entrenar a tu equipo en el portal administrativo.
+        Los capitulos estan organizados en orden para una implementacion rapida, clara y consistente.
+      </p>
+      <div class="cta">
+        <a class="btn-gold" href="#tutoriales">Ver tutoriales</a>
+        <a class="btn-outline" href="#pasos">Ver pasos</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="intro">
+    <div class="wrap">
+      <div class="center">
+        <h2>Lista de tutoriales</h2>
+        <p>
+          Cada tutorial incluye una explicacion corta y el video integrado. A medida que agreguemos mas contenido,
+          solo duplicas un bloque y cambias el titulo y el enlace del MP4.
+        </p>
+        <div class="subline">Desliza hacia abajo para ver los capitulos.</div>
+
+        <div class="down-arrows" aria-hidden="true">
+          <svg viewBox="0 0 64 40" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 8 L32 24 L48 8" fill="none" stroke="#b08a3c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16 20 L32 36 L48 20" fill="none" stroke="#b08a3c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="tutoriales">
+    <div class="wrap">
+      <div class="tutorial-list">
+
+        <article class="tutorial" id="capitulo1">
+          <div class="head">
+            <div class="left">
+              <div class="cap">Capitulo 1</div>
+              <div class="title">Bienvenidos Al Sistema</div>
+              <div class="meta">Introduccion general al portal administrativo</div>
+            </div>
+            <div class="chip">Disponible</div>
+          </div>
+          <div class="body">
+            <div>
+              <p class="desc">
+                Conoce el objetivo del portal, la estructura del menu, y como navegar las secciones principales.
+                Este capitulo es ideal para nuevos usuarios y para alinear al equipo con el flujo correcto.
+              </p>
+              <div class="actions">
+                <a class="btn-small gold" href="https://media.veo.do/farallon/Capitulo1.mp4" target="_blank" rel="noopener">Abrir</a>
+                <a class="btn-small" href="https://media.veo.do/farallon/Capitulo1.mp4" download>Descargar</a>
+              </div>
+            </div>
+            <div class="player">
+              <video controls preload="metadata" playsinline>
+                <source src="https://media.veo.do/farallon/Capitulo1.mp4" type="video/mp4" />
+                Tu navegador no soporta este video.
+              </video>
+            </div>
+          </div>
+        </article>
+
+        <article class="tutorial" id="capitulo2">
+          <div class="head">
+            <div class="left">
+              <div class="cap">Capitulo 2</div>
+              <div class="title">Crear Agentes Del Sistema</div>
+              <div class="meta">Usuarios, roles y configuracion inicial</div>
+            </div>
+            <div class="chip">Disponible</div>
+          </div>
+          <div class="body">
+            <div>
+              <p class="desc">
+                Aprende a crear usuarios administradores y agentes del sistema. Incluye recomendaciones sobre datos obligatorios,
+                telefono movil para alertas y buenas practicas de seguridad para contrasenas.
+              </p>
+              <div class="actions">
+                <a class="btn-small gold" href="https://media.veo.do/farallon/Capitulo2%20-%20Crear%20Agentes%20Del%20Sistema.mp4" target="_blank" rel="noopener">Abrir</a>
+                <a class="btn-small" href="https://media.veo.do/farallon/Capitulo2%20-%20Crear%20Agentes%20Del%20Sistema.mp4" download>Descargar</a>
+              </div>
+            </div>
+            <div class="player">
+              <video controls preload="metadata" playsinline>
+                <source src="https://media.veo.do/farallon/Capitulo2%20-%20Crear%20Agentes%20Del%20Sistema.mp4" type="video/mp4" />
+                Tu navegador no soporta este video.
+              </video>
+            </div>
+          </div>
+        </article>
+
+        <article class="tutorial" id="capitulo3">
+          <div class="head">
+            <div class="left">
+              <div class="cap">Capitulo 3</div>
+              <div class="title">Agregar Inventario</div>
+              <div class="meta">Carga correcta y validacion de inventario</div>
+            </div>
+            <div class="chip">Disponible</div>
+          </div>
+          <div class="body">
+            <div>
+              <p class="desc">
+                Paso a paso para agregar inventario en el sistema: campos recomendados, validaciones, y checklist final para
+                asegurar que el inventario quede listo para el flujo interno.
+              </p>
+              <div class="actions">
+                <a class="btn-small gold" href="https://media.veo.do/farallon/Capitulo3%20-%20Agregar%20Inventario.mp4" target="_blank" rel="noopener">Abrir</a>
+                <a class="btn-small" href="https://media.veo.do/farallon/Capitulo3%20-%20Agregar%20Inventario.mp4" download>Descargar</a>
+              </div>
+            </div>
+            <div class="player">
+              <video controls preload="metadata" playsinline>
+                <source src="https://media.veo.do/farallon/Capitulo3%20-%20Agregar%20Inventario.mp4" type="video/mp4" />
+                Tu navegador no soporta este video.
+              </video>
+            </div>
+          </div>
+        </article>
+        
+        <article class="tutorial" id="capitulo4">
+          <div class="head">
+            <div class="left">
+              <div class="cap">Capitulo 4</div>
+              <div class="title">Agregar Empresa Corredora</div>
+              <div class="meta">Creacion de empresa, contrato por correo, documentos y activacion de usuario</div>
+            </div>
+            <div class="chip">Disponible</div>
+          </div>
+          <div class="body">
+            <div>
+              <p class="desc">
+                Guia paso a paso para crear una nueva empresa corredora en el sistema. Veras como se registra la empresa,
+                como recibe el contrato por correo, lo devuelve firmado y sube sus documentos. Finalmente, la empresa crea
+                su contrasena para activar su usuario y comenzar a operar.
+              </p>
+              <div class="actions">
+                <a class="btn-small gold" href="https://media.veo.do/farallon/Capitulo4%20-%20Agregar%20Empresa%20Corredora.mp4" target="_blank" rel="noopener">Abrir</a>
+                <a class="btn-small" href="https://media.veo.do/farallon/Capitulo4%20-%20Agregar%20Empresa%20Corredora.mp4" download>Descargar</a>
+              </div>
+            </div>
+            <div class="player">
+              <video controls preload="metadata" playsinline>
+                <source src="https://media.veo.do/farallon/Capitulo4%20-%20Agregar%20Empresa%20Corredora.mp4" type="video/mp4" />
+                Tu navegador no soporta este video.
+              </video>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="steps" id="pasos">
+    <div class="wrap">
+      <div class="title">
+        <h3>Guia rapida (Step 1, Step 2, Step 3)</h3>
+        <p>
+          Si es tu primera vez usando el portal, sigue esta secuencia. Te asegura que el sistema quede configurado y listo para operar.
+        </p>
+      </div>
+
+      <div class="row">
+        <div class="step-card">
+          <div class="snum">Step 1</div>
+          <div class="stitle">Bienvenidos</div>
+          <div class="sdesc">
+            Conoce el menu, las secciones y el flujo general del portal administrativo.
+          </div>
+          <a class="sbtn" href="#capitulo1">Ir al Capitulo 1</a>
+        </div>
+
+        <div class="step-card">
+          <div class="snum">Step 2</div>
+          <div class="stitle">Crear Agentes</div>
+          <div class="sdesc">
+            Crea tu usuario administrador y configura los agentes del sistema para tu equipo.
+          </div>
+          <a class="sbtn" href="#capitulo2">Ir al Capitulo 2</a>
+        </div>
+
+        <div class="step-card">
+          <div class="snum">Step 3</div>
+          <div class="stitle">Agregar Inventario</div>
+          <div class="sdesc">
+            Carga inventario correctamente y verifica que quede listo para el flujo interno.
+          </div>
+          <a class="sbtn" href="#capitulo3">Ir al Capitulo 3</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="row">
+        <div>
+          <strong>Farallon Punta Cana</strong><br />
+          Tutoriales del Portal Administrativo
+        </div>
+        <div class="links">
+          <a href="#inicio">Inicio</a>
+          <a href="#tutoriales">Tutoriales</a>
+          <a href="#pasos">Pasos</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Smooth anchor scrolling (ASCII only).
+    (function(){
+      function isAnchorLink(a){
+        var href = a.getAttribute("href") || "";
+        return href.length > 1 && href.charAt(0) === "#";
+      }
+      document.addEventListener("click", function(e){
+        var t = e.target;
+        while (t && t.tagName !== "A") t = t.parentNode;
+        if (!t || !isAnchorLink(t)) return;
+
+        var id = (t.getAttribute("href") || "").slice(1);
+        var el = document.getElementById(id);
+        if (!el) return;
+
+        e.preventDefault();
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        history.pushState(null, "", "#" + id);
+      });
+    })();
+  </script>
+</body>
+</html>

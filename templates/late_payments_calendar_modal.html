@@ -1,0 +1,61 @@
+<style>
+  /* make header text white inside the modal table */
+  #lateCustomersModal .table-light th {
+    color:#fff !important;
+  }
+</style>
+
+<div class="modal-header bg-white text-dark">
+  <h5 class="modal-title text-dark" id="lateCustomersModalLabel">
+    Late Payments Calendar
+  </h5>
+  <button type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Close"></button>
+</div>
+
+<div class="modal-body">
+  {% for group in groups %}
+  <div class="card mb-3">
+    <div class="card-header bg-danger text-white">
+      <h6 class="text-white">Late Payments Calendar - {{ group.month }}</h6>
+    </div>
+
+<div class="card-body p-0">
+  <div style="max-height:300px; overflow:auto;">
+    <table class="table table-bordered table-sm mb-0 text-nowrap">
+      <thead class="table-light">
+        <tr>
+          <th class="text-white">Loan&nbsp;ID</th>      <!-- NEW -->
+          <th class="text-white">Customer Name</th>
+          <th class="text-white">Due&nbsp;Date</th>
+          <th class="text-white">Days&nbsp;Late</th>
+          <th class="text-white">Capital</th>
+          <th class="text-white">Interest</th>
+          <th class="text-white">Fees</th>
+          <th class="text-white">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in group.payments %}
+        <tr>
+          <td>{{ p.loan_id }}</td>                     <!-- NEW -->
+          <td>{{ p.name }} {{ p.last_name }}</td>
+          <td>{{ p.due_date }}</td>
+          <td>{{ p.days_late }}</td>
+          <td>${{ "%.2f"|format(p.capital) }}</td>
+          <td>${{ "%.2f"|format(p.interest) }}</td>
+          <td>${{ "%.2f"|format(p.fees) }}</td>
+          <td>${{ "%.2f"|format(p.total) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+
+    </table>
+  </div>
+</div>
+
+  </div>
+  {% endfor %}
+</div>

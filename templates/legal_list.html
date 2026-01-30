@@ -1,0 +1,465 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- =========================   STYLES   ========================= -->
+<style>
+  /* cards / sections */
+  .kyc-main-info    {background:#fff;border:2px solid #007bff;padding:1rem;
+                     border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.1);margin-bottom:2rem}
+  .kyc-scrollable   {max-height:600px;overflow-y:auto;padding:15px;background:#f8f9fa;border-radius:8px}
+  .kyc-section      {background:#fff;padding:1.5rem;border-radius:8px;
+                     box-shadow:0 2px 6px rgba(0,0,0,.1);margin-bottom:2rem}
+  .kyc-json-card    {background:#f1f3f5;padding:1.5rem;border-radius:8px;border:1px solid #ddd;margin-bottom:1rem}
+
+  /* table look-n-feel */
+  table.table td,table.table th{white-space:nowrap;font-size:.85rem}
+
+  /* modals */
+  #userModal .modal-dialog,
+  #uploadModal .modal-dialog,
+  #amortizationModal .modal-dialog {max-width:90%}
+  #userModal .modal-content,
+  #uploadModal .modal-content,
+  #amortizationModal .modal-content {max-height:calc(100vh - 100px)}
+  #userModal .modal-body,
+  #uploadModal .modal-body,
+  #amortizationModal .modal-body {overflow-y:auto}
+</style>
+
+<div class="container mt-5">
+
+  <!-- =========================  K P I s  ========================= -->
+  <h3 class="mb-4">Resumen de Clientes</h3>
+  <div class="card mb-4">
+    <div class="card-header text-white" style="background:#607D8B">KPI</div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm mb-0">
+          <tr>
+            <th class="text-center fw-bold">Contrato Aprobado</th>
+            <th class="text-center fw-bold">Contrato Objetado</th>
+            <th class="text-center fw-bold">Contrato Firmado</th>
+          </tr>
+          <tr>
+            <td class="text-center fw-bold"
+                style="color:{% if kpi['Reserved'] %}orange{% endif %}">{{ "{:,}".format(kpi['Reserved']) }}</td>
+            <td class="text-center fw-bold"
+                style="color:{% if kpi['In Contract'] %}red{% endif %}">{{ "{:,}".format(kpi['In Contract']) }}</td>
+            <td class="text-center fw-bold"
+                style="color:{% if kpi['Loan Active'] %}green{% endif %}">{{ "{:,}".format(kpi['Loan Active']) }}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================   DATA TABLES   ========================= -->
+  <h3>Clientes / Activos</h3><hr>
+  <div class="table-responsive">
+
+    {% for status, rows in users_grouped_by_status.items()
+         if status in ["Contract Signed","Contract Pending","Contract Approved"] %}
+      <div class="mb-4">
+        <table class="table table-bordered">
+          <thead class="table-dark">
+            <tr><th colspan="14" class="text-center"><strong>{{ status }}</strong></th></tr>
+            <tr>
+              <th>No.</th>
+              <th>ID de Activo</th>
+              <th>Propietario</th>
+              <th>Correo</th>
+              <th>Celular</th>
+              <th>Proyecto</th>
+              <th>Direcci&oacute;n</th>
+              <th>Monto</th>
+              <th>Saldo</th>
+              <th>Fecha de Vencimiento</th>
+              <th>Confirmar Firma</th>
+              <th>KYC</th>
+              <th>Oferta</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% if rows %}
+            {% for row in rows %}
+              {% set open = row.statement_of_accounts
+                            | selectattr('payment_status','equalto',false)
+                            | list | first %}
+              <tr>
+                <td>{{ open.payment_number if open else '-' }}</td>
+                <td>{{ row.asset_id }}</td>
+                <td>{{ row.name }} {{ row.last_name }}</td>
+                <td>{{ row.email }}</td>
+                <td>{{ row.mobile }}</td>
+                <td>{{ row.category }}</td>
+                <td>{{ row.address }}</td>
+                <td>${{ "{:,.2f}".format(row.loan_amount) }}</td>
+                <td>${{ "{:,.2f}".format(row.balance) }}</td>
+                <td>{{ row.oldest_due_date.strftime('%Y-%m-%d') if row.oldest_due_date else '-' }}</td>
+
+<!-- Confirm-Signed column -->
+<td>
+  {% if row.highest_status == "Contract Approved" %}
+    {% if session['user_permissions'].get('Confirm Contract Signature', 'NO') == 'YES' and viewer_type != 'Broker' %}
+      <button class="btn btn-success btn-sm confirm-signed"
+              data-asset-id="{{ row.asset_id }}"
+              data-contract-draft="{{ row.contract_draft }}"
+              data-bs-toggle="modal"
+              data-bs-target="#uploadModal">
+        Confirmar&nbsp;Firmado
+      </button>
+    {% else %}
+      <span class="text-warning">Firma Pendiente</span>
+    {% endif %}
+  {% else %}
+    {{ row.highest_status }}
+  {% endif %}
+</td>
+
+                <td class="{{ 'text-success' if row.kyc_received else 'text-danger' }}">
+                  {{ "Completo" if row.kyc_received else "Pendiente" }}
+                </td>
+                <td><span class="text-success">Completo</span></td>
+
+                <td>
+                  <button class="btn btn-extrude btn-sm text-white"
+                          data-bs-toggle="modal"
+                          data-bs-target="#userModal"
+                          data-row='{{ row | tojson | safe }}'>
+                    Ver&nbsp;Cliente
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+              <tr><td colspan="14" class="text-center">
+                  No se encontraron activos para "{{ status }}".</td></tr>
+          {% endif %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+  </div><!-- /table-responsive -->
+</div><!-- /container -->
+
+<!-- =========================   M O D A L S   ========================= -->
+
+<!-- Customer-details modal -->
+<div class="modal fade" id="userModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Detalles del Cliente</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body"><div id="userDetails"></div></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary text-white" id="amortizationBtn"
+                data-bs-toggle="modal" data-bs-target="#amortizationModal">
+          Estado de Cuentas
+        </button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Statement-of-accounts modal -->
+<div class="modal fade" id="amortizationModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Estado de Cuentas</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="amortizationTableContainer"
+           style="max-height:600px;overflow-y:auto"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Upload-signed-contract modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">
+        Subir Contrato Firmado y Establecer Inicio del Pr&eacute;stamo
+      </h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+
+      <div class="modal-body">
+<a id="downloadDraftButton"
+   class="btn btn-secondary btn-sm mb-3"
+   href="{{ doc_url }}"         
+   target="_blank"              
+   rel="noopener"               
+   download                      
+   style="display:none">
+  Descargar Borrador Aprobado
+</a>
+
+
+        <form id="uploadForm" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label class="form-label fw-bold">Contrato Firmado (PDF)</label>
+            <input type="file" class="form-control" id="contractFile"
+                   name="contract_file" accept=".pdf" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Fecha de Inicio del Pr&eacute;stamo</label>
+            <input type="date" class="form-control" id="loanStartDate"
+                   name="loan_start_date" required>
+          </div>
+
+          <!-- hidden asset-id -->
+          <input type="hidden" id="assetIdField" name="asset_id">
+
+          <button class="btn btn-primary w-100" type="submit">
+            Subir y Confirmar
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===============  BOOTSTRAP  =============== -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+{% raw %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const userModal       = document.getElementById("userModal");
+  const uploadModal     = document.getElementById("uploadModal");
+  const amortizationBtn = document.getElementById("amortizationBtn");
+
+  /* =================  Customer-details modal ================= */
+  userModal.addEventListener("show.bs.modal", evt => {
+    const trigger  = evt.relatedTarget;
+    const rawJson  = trigger.getAttribute("data-row") || trigger.getAttribute("data-user");
+    const data     = JSON.parse(rawJson);
+
+    amortizationBtn.dataset.userId = data.user_id;
+
+    /* --- build personal card --- */
+    const infoFlds = [
+      {label:"ID de Activo",      value:data.asset_id},
+      {label:"ID de Propietario", value:data.user_id},
+      {label:"Nombre",            value:`${data.name} ${data.last_name}`},
+      {label:"Correo",            value:data.email},
+      {label:"Celular",           value:data.mobile},
+      {label:"Proyecto",          value:data.category},
+      {label:"Direcci&oacute;n",  value:data.address},
+      {label:"Monto del Pr&eacute;stamo", value:`$${Number(data.loan_amount||0).toFixed(2)}`},
+      {label:"Saldo",             value:`$${Number(data.balance||0).toFixed(2)}`},
+      {label:"Tasa de Inter&eacute;s", value:`${data.interest_rate||0}%`},
+      {label:"Estado KYC",
+       value:`<span class="${data.kyc_received?'text-success':'text-danger'}">
+                 ${data.kyc_received?'Completo':'Pendiente'}
+              </span>`},
+      {label:"Estado de la Oferta",  value:'<span class="text-success">Completo</span>'}
+    ];
+
+    const chunk = (arr,n)=>arr.reduce((a,c,i)=>(a[Math.floor(i/n)]??=[])
+                                             .push(c)&&a,[]);
+
+    let personalHTML = '<div class="kyc-main-info"><h5>Informaci&oacute;n Personal</h5>';
+    chunk(infoFlds,3).forEach(row=>{
+      personalHTML+='<div class="row">';
+      row.forEach(f=>{
+        personalHTML+=`<div class="col-md-4 mb-2"><strong>${f.label}:</strong> ${f.value}</div>`;
+      });
+      personalHTML+='</div>';
+    });
+    personalHTML+='</div>';
+
+    /* --- KYC groups / labels (full list) --- */
+    const kycSectionGroups = {
+      "Informaci&oacute;n General":[
+        "kyc_lugar_constitucion_pais_ciudadania","kyc_cantidad_empleados",
+        "kyc_tiempo_operacion","kyc_rnc_cedula","kyc_registro_mercantil",
+        "kyc_fecha_constitucion_nacimiento","kyc_razon_social_nombre_completo",
+        "kyc_nombre_comercial"
+      ],
+      "Direcci&oacute;n":[
+        "kyc_calle","kyc_numero","kyc_edificio","kyc_sector",
+        "kyc_ciudad","kyc_provincia","kyc_pais"
+      ],
+      "Informaci&oacute;n Econ&oacute;mica":[
+        "kyc_descripcion_negocio","kyc_actividad_economica_trabajo",
+        "kyc_sector_economico_posicion","kyc_ventas_ingresos_salario",
+        "kyc_capital_pagado_otros_ingresos","kyc_total_activo",
+        "kyc_total_pasivo","kyc_productos_servicios_venden",
+        "kyc_porcentaje_efectivo"
+      ],
+      "Informaci&oacute;n de Contacto":[
+        "kyc_telefono1","kyc_extension","kyc_correo_electronico","kyc_pagina_web"
+      ],
+      "Referencias y Clientes":[
+        "kyc_proveedores_referencias","kyc_principales_clientes"
+      ],
+      "Referencias Comerciales":[ "kyc_referencias_comerciales" ],
+      "Beneficiario Final":[ "kyc_beneficiario_final" ],
+      "Declaraciones":[ "kyc_declaraciones" ],
+      "Referencias Bancarias":[ "kyc_referencias_bancarias" ]
+    };
+
+    const kycLabels = {
+      kyc_lugar_constitucion_pais_ciudadania:"Pa&iacute;s de Constituci&oacute;n/Ciudadan&iacute;a",
+      kyc_cantidad_empleados:"N&uacute;mero de Empleados",
+      kyc_tiempo_operacion:"Tiempo de Operaci&oacute;n",
+      kyc_rnc_cedula:"RNC/C&eacute;dula",
+      kyc_registro_mercantil:"Registro Mercantil",
+      kyc_fecha_constitucion_nacimiento:"Fecha de Constituci&oacute;n/Nacimiento",
+      kyc_razon_social_nombre_completo:"Raz&oacute;n Social/Nombre Completo",
+      kyc_nombre_comercial:"Nombre Comercial",
+      kyc_calle:"Calle",
+      kyc_numero:"N&uacute;mero",
+      kyc_edificio:"Edificio",
+      kyc_sector:"Sector",
+      kyc_ciudad:"Ciudad",
+      kyc_provincia:"Provincia",
+      kyc_pais:"Pa&iacute;s",
+      kyc_descripcion_negocio:"Descripci&oacute;n del Negocio",
+      kyc_actividad_economica_trabajo:"Actividad Econ&oacute;mica/Trabajo",
+      kyc_sector_economico_posicion:"Sector Econ&oacute;mico/Posici&oacute;n",
+      kyc_ventas_ingresos_salario:"Ventas/Ingresos/Salario",
+      kyc_capital_pagado_otros_ingresos:"Capital Pagado/Otros Ingresos",
+      kyc_total_activo:"Total Activos",
+      kyc_total_pasivo:"Total Pasivos",
+      kyc_productos_servicios_venden:"Productos/Servicios Ofrecidos",
+      kyc_porcentaje_efectivo:"Porcentaje en Efectivo",
+      kyc_telefono1:"Tel&eacute;fono",
+      kyc_extension:"Extensi&oacute;n",
+      kyc_correo_electronico:"Correo Electr&oacute;nico",
+      kyc_pagina_web:"Sitio Web",
+      kyc_proveedores_referencias:"Proveedores/Referencias",
+      kyc_principales_clientes:"Principales Clientes",
+      kyc_referencias_comerciales:"Referencias Comerciales",
+      kyc_beneficiario_final:"Beneficiario Final",
+      kyc_declaraciones:"Declaraciones",
+      kyc_referencias_bancarias:"Referencias Bancarias"
+    };
+
+    /* object?card helper */
+    const renderCard = (obj,title) =>{
+      let h = '<div class="kyc-json-card mb-3">';
+      if(title) h+=`<h6>${title}</h6>`;
+      const fields = Object.entries(obj).map(([k,v])=>({label:k.replace(/_/g,' '),value:v||'-'}));
+      chunk(fields,3).forEach(r=>{
+        h+='<div class="row">';
+        r.forEach(f=>h+=`<div class="col-md-4 mb-2"><strong>${f.label}:</strong> ${f.value}</div>`);
+        h+='</div>';
+      });
+      return h+'</div>';
+    };
+
+    let kycHTML='';
+    for(const section in kycSectionGroups){
+      let any=false, html=`<div class="kyc-section"><h5>${section}</h5>`;
+      kycSectionGroups[section].forEach(key=>{
+        const label = kycLabels[key]||key;
+        const val   = data[key];
+        if(val!==undefined && val!==null && val!==""){
+          any=true;
+          if(Array.isArray(val)){
+            val.forEach((entry,i)=>{
+              html+= typeof entry==="object"
+                     ? renderCard(entry,`${label} - Entrada ${i+1}`)
+                     : `<div class="kyc-json-card mb-3"><h6>${label} - Entrada ${i+1}</h6>${entry}</div>`;
+            });
+          }else if(typeof val==="object"){
+            html+= renderCard(val,label);
+          }else{
+            html+=`<div class="row mb-2"><div class="col-md-4"><strong>${label}:</strong> ${val}</div></div>`;
+          }
+        }
+      });
+      html+='</div>';
+      if(any) kycHTML+=html;
+    }
+    if(kycHTML) kycHTML = `<div class="kyc-scrollable">${kycHTML}</div>`;
+
+    document.getElementById("userDetails").innerHTML =
+      `<div class="container-fluid">${personalHTML}${kycHTML}</div>`;
+  });
+
+  /* =================  SOA modal ================= */
+  amortizationBtn.addEventListener("click", function(){
+    const uid=this.dataset.userId;
+    if(!uid){console.error("Missing userId on amortizationBtn");return;}
+
+    fetch(`/get_amortization/${uid}`)
+      .then(r=>r.json())
+      .then(data=>{
+        const fmt=n=>`$${parseFloat(n).toFixed(2)}`;
+        const rows = data.length
+          ? data.map((p,i)=>{
+              const status = p.payment_status
+                 ? '<span class="text-success fw-bold">Pagado</span>'
+                 : '<span class="text-warning fw-bold">Abierto</span>';
+              const paidOn = p.payment_status && p.paid_on_date ? formatDate(p.paid_on_date):'';
+              const meth   = p.payment_status ? (p.payment_method||''):'';
+              return `<tr><td>${i+1}</td><td>${p.due_payment_date}</td>
+                      <td>${fmt(p.due_payment_capital)}</td>
+                      <td>${fmt(p.due_payment_interest)}</td>
+                      <td>${fmt(p.due_payment_amount)}</td>
+                      <td>${status}</td><td>${paidOn}</td><td>${meth}</td></tr>`;
+            }).join('')
+          : '<tr><td colspan="8" class="text-center">Sin pagos</td></tr>';
+
+        document.getElementById("amortizationTableContainer").innerHTML =
+          `<table class="table table-bordered"><thead class="table-dark">
+             <tr><th>No.</th><th>Fecha de Vencimiento</th><th>Capital</th><th>Inter&eacute;s</th>
+                 <th>Total</th><th>Estado</th><th>Pagado el</th><th>M&eacute;todo</th></tr>
+           </thead><tbody>${rows}</tbody></table>`;
+
+        new bootstrap.Modal(document.getElementById("amortizationModal")).show();
+      })
+      .catch(e=>console.error("SOA fetch error:",e));
+  });
+
+  /* =================  Upload-modal wiring ================= */
+  uploadModal.addEventListener("show.bs.modal", evt=>{
+    const btn   = evt.relatedTarget;
+    const aid   = btn.getAttribute("data-asset-id");
+    const draft = btn.getAttribute("data-contract-draft");
+    document.getElementById("assetIdField").value = aid;
+    const dlBtn = document.getElementById("downloadDraftButton");
+    if(draft){dlBtn.href=draft;dlBtn.style.display="inline-block";}
+    else     {dlBtn.style.display="none";}
+  });
+
+  /* POST signed contract */
+  document.getElementById("uploadForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    const aid = document.getElementById("assetIdField").value;
+    const fd  = new FormData(this);
+
+    fetch(`/confirm_signed/${aid}`,{method:"POST",body:fd})
+      .then(r=>r.ok?r.json():r.text().then(t=>Promise.reject(t)))
+      .then(()=>{          // success
+        const b=document.querySelector(`button[data-asset-id="${aid}"]`);
+        if(b) b.outerHTML='<span class="fw-bold text-success">Contrato Firmado</span>';
+        bootstrap.Modal.getInstance(uploadModal).hide();
+        removeBackdrops();
+      })
+      .catch(err=>{
+        console.error(err);
+        alert(typeof err==="string"?err:"Error al subir el contrato");
+        bootstrap.Modal.getInstance(uploadModal).hide();
+        removeBackdrops();
+      });
+  });
+
+  /* helpers --------------------------------------------------- */
+  const removeBackdrops=()=>document.querySelectorAll(".modal-backdrop").forEach(b=>b.remove());
+  function formatDate(s){ if(!s)return""; const d=new Date(s);
+    return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;}
+
+  ["userModal","uploadModal","amortizationModal"]
+    .forEach(id=>document.getElementById(id).addEventListener("hidden.bs.modal",removeBackdrops));
+
+});
+</script>
+{% endraw %}
+{% endblock %}

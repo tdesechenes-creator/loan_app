@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>KYC Form</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <style>
+    /* Global Styles */
+    body {
+      background-color: #f8f9fa;
+      font-family: 'Poppins', sans-serif;
+      color: #333;
+      padding-top: 80px; /* leave space for fixed top bar */
+    }
+    .container {
+      max-width: 900px;
+      padding: 20px;
+      margin: 0 auto;
+    }
+    /* Top Bar with Farallón Logo */
+    .top-bar {
+      background: linear-gradient(135deg, #133a55, #2a5986);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      position: fixed;
+      top: 0;
+      width: 100%;
+      z-index: 1000;
+    }
+    .top-bar img {
+      height: 50px;
+    }
+    /* Card Styles */
+    .card {
+      background: #ffffff;
+      border-radius: 15px;
+      box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
+      border: 1px solid #ddd;
+      margin-bottom: 1.5rem;
+    }
+    .card-header {
+      font-weight: bold;
+      text-transform: uppercase;
+      font-size: 1.2rem;
+      letter-spacing: 1px;
+      border-radius: 15px 15px 0 0;
+      background: linear-gradient(to right, #6c757d, #495057);
+      color: #ffffff;
+      text-align: center;
+      padding: 15px;
+    }
+    .form-control {
+      background: #ffffff;
+      border: 2px solid #ced4da;
+      color: #333;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+      box-shadow: inset 0px 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .form-control:focus {
+      border-color: #6c757d;
+      box-shadow: 0px 0px 8px rgba(108, 117, 125, 0.4);
+      background: #ffffff;
+    }
+    .btn-primary {
+      background: linear-gradient(to right, #6c757d, #495057);
+      border: none;
+      padding: 14px 28px;
+      border-radius: 25px;
+      font-size: 1.2rem;
+      transition: all 0.3s ease;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(to right, #5a6268, #3d444a);
+      transform: scale(1.05);
+    }
+    /* Toggle Button Group */
+    .btn-toggle-group {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 2rem;
+    }
+    /* Hide fields meant only for business by default */
+    .business-only {
+      display: none;
+    }
+    /* Instructions */
+    .instructions {
+      margin-top: 40px;
+      padding: 20px;
+      border: 2px dashed #133a55;
+      background-color: #e9ecef;
+    }
+    .instructions h2 {
+      font-size: 1.5rem;
+      margin-bottom: 15px;
+      text-align: center;
+    }
+    .instruction-step {
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+    }
+    .phone-input.border-danger {
+      border-color: #dc3545 !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <nav class="top-bar">
+    <a class="navbar-brand" href="#">
+      <img src="https://login.farallonpc.com/static/img/logo.png" alt="Farallón Logo">
+    </a>
+  </nav>
+
+  <div class="container my-5">
+    <!-- Toggle Buttons for User Type -->
+    <div class="btn-toggle-group">
+      <button type="button" id="btnPersona" class="btn btn-primary" onclick="setType('persona')">Soy Persona</button>
+      <button type="button" id="btnNegocio" class="btn btn-secondary" onclick="setType('negocio')">Soy Negocio</button>
+    </div>
+    <!-- Hidden input to store user type -->
+    <input type="hidden" id="user_type" name="user_type" value="{{ user.user_type or 'persona' }}">
+
+    <h1 class="text-center mb-4">Formulario “Conozca a su Cliente”</h1>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="alert-container">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Main KYC Form -->
+    <form method="POST" action="/kyc?user_id={{ user.id }}" enctype="multipart/form-data">
+      <!-- Section 1: Información General -->
+      <div class="card mb-4">
+        <div class="card-header">
+          1. Información General
+        </div>
+        <div class="card-body">
+
+          <!-- NEW: full_name field -->
+          <div class="mb-3">
+            <label for="full_name" class="form-label">Nombre Completo</label>
+            <input type="text" class="form-control" id="full_name" name="full_name" value="{{ pre_full_name or '' }}">
+          </div>
+
+          <div class="mb-3">
+            <label for="kyc_lugar_constitucion_pais_ciudadania" class="form-label slash-field-label" id="labelLugarConstitucionPaisCiudadania">
+              Lugar de constitución
+            </label>
+            <input type="text" class="form-control" id="kyc_lugar_constitucion_pais_ciudadania" name="kyc_lugar_constitucion_pais_ciudadania" value="{{ user.kyc_lugar_constitucion_pais_ciudadania or '' }}">
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_cantidad_empleados" class="form-label">Cantidad de Empleados</label>
+            <input type="number" class="form-control" id="kyc_cantidad_empleados" name="kyc_cantidad_empleados" value="{{ user.kyc_cantidad_empleados or '' }}">
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_tiempo_operacion" class="form-label">Tiempo de Operación</label>
+            <input type="text" class="form-control" id="kyc_tiempo_operacion" name="kyc_tiempo_operacion" value="{{ user.kyc_tiempo_operacion or '' }}">
+          </div>
+          <div class="mb-3">
+            <label for="kyc_rnc_cedula" class="form-label slash-field-label" id="labelRncCedula">
+              RNC
+            </label>
+            <input type="text" class="form-control" id="kyc_rnc_cedula" name="kyc_rnc_cedula" maxlength="11" oninput="formatIdNumber(this)" value="{{ user.kyc_rnc_cedula or '' }}">
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_registro_mercantil" class="form-label">Registro Mercantil</label>
+            <input type="text" class="form-control" id="kyc_registro_mercantil" name="kyc_registro_mercantil" value="{{ user.kyc_registro_mercantil or '' }}">
+          </div>
+          <div class="mb-3">
+            <label for="kyc_fecha_constitucion_nacimiento" class="form-label slash-field-label" id="labelFechaConstitucionNacimiento">
+              Fecha de Constitución
+            </label>
+            <input type="date" class="form-control" id="kyc_fecha_constitucion_nacimiento" name="kyc_fecha_constitucion_nacimiento" value="{{ user.kyc_fecha_constitucion_nacimiento or '' }}" data-display-value="{{ user.kyc_fecha_constitucion_nacimiento or '' }}">
+          </div>
+          <div class="mb-3">
+            <label for="kyc_razon_social_nombre_completo" class="form-label slash-field-label" id="labelRazonSocialNombreCompleto">
+              Razón Social
+            </label>
+            <input type="text" class="form-control" id="kyc_razon_social_nombre_completo" name="kyc_razon_social_nombre_completo" value="{{ user.kyc_razon_social_nombre_completo or '' }}">
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_nombre_comercial" class="form-label">Nombre Comercial</label>
+            <input type="text" class="form-control" id="kyc_nombre_comercial" name="kyc_nombre_comercial" value="{{ user.kyc_nombre_comercial or '' }}">
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Dirección -->
+      <div class="card mb-4">
+        <div class="card-header">
+          2. Dirección
+        </div>
+        <div class="card-body">
+          <div class="row mb-3">
+            <div class="col-12 col-md-4">
+              <label for="kyc_calle" class="form-label">Calle</label>
+              <input type="text" class="form-control" id="kyc_calle" name="kyc_calle" value="{{ user.kyc_calle or '' }}">
+            </div>
+            <div class="col-12 col-md-4">
+              <label for="kyc_numero" class="form-label">Número</label>
+              <input type="text" class="form-control" id="kyc_numero" name="kyc_numero" value="{{ user.kyc_numero or '' }}">
+            </div>
+            <div class="col-12 col-md-4">
+              <label for="kyc_edificio" class="form-label">Edificio</label>
+              <input type="text" class="form-control" id="kyc_edificio" name="kyc_edificio" value="{{ user.kyc_edificio or '' }}">
+            </div>
+          </div>
+          <div class="row mb-3">
+            <div class="col-12 col-md-4">
+              <label for="kyc_sector" class="form-label">Sector</label>
+              <input type="text" class="form-control" id="kyc_sector" name="kyc_sector" value="{{ user.kyc_sector or '' }}">
+            </div>
+            <div class="col-12 col-md-4">
+              <label for="kyc_ciudad" class="form-label">Ciudad</label>
+              <input type="text" class="form-control" id="kyc_ciudad" name="kyc_ciudad" value="{{ user.kyc_ciudad or '' }}">
+            </div>
+            <div class="col-12 col-md-4">
+              <label for="kyc_provincia" class="form-label">Provincia</label>
+              <input type="text" class="form-control" id="kyc_provincia" name="kyc_provincia" value="{{ user.kyc_provincia or '' }}">
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-12 col-md-4">
+              <label for="kyc_pais" class="form-label">País</label>
+              <input type="text" class="form-control" id="kyc_pais" name="kyc_pais" value="{{ user.kyc_pais or '' }}">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 3: Información de Actividad Económica -->
+      <div class="card mb-4">
+        <div class="card-header">
+          3. Información de Actividad Económica
+        </div>
+        <div class="card-body">
+          <div class="mb-3 business-only">
+            <label for="kyc_descripcion_negocio" class="form-label">Descripción y Objetivo del Negocio</label>
+            <textarea class="form-control" id="kyc_descripcion_negocio" name="kyc_descripcion_negocio" rows="2">{{ user.kyc_descripcion_negocio or '' }}</textarea>
+          </div>
+          <div class="mb-3">
+            <label for="kyc_actividad_economica_trabajo" class="form-label slash-field-label" id="labelActividadEconomicaTrabajo">
+              Actividad Económica
+            </label>
+            <input type="text" class="form-control" id="kyc_actividad_economica_trabajo" name="kyc_actividad_economica_trabajo" value="{{ user.kyc_actividad_economica_trabajo or '' }}">
+          </div>
+          <div class="mb-3">
+            <label for="kyc_sector_economico_posicion" class="form-label slash-field-label" id="labelSectorEconomicoPosicion">
+              Sector Económico
+            </label>
+            <input type="text" class="form-control" id="kyc_sector_economico_posicion" name="kyc_sector_economico_posicion" value="{{ user.kyc_sector_economico_posicion or '' }}">
+          </div>
+          <div class="mb-3">
+            <label for="kyc_ventas_ingresos_salario" class="form-label slash-field-label" id="labelVentasIngresosSalario">
+              Ventas o Ingresos
+            </label>
+            <input type="number" class="form-control" id="kyc_ventas_ingresos_salario" name="kyc_ventas_ingresos_salario" value="{{ user.kyc_ventas_ingresos_salario or '' }}">
+          </div>
+          <div class="mb-3">
+            <label for="kyc_capital_pagado_otros_ingresos" class="form-label slash-field-label" id="labelCapitalPagadoOtrosIngresos">
+              Capital Pagado
+            </label>
+            <input type="number" class="form-control" id="kyc_capital_pagado_otros_ingresos" name="kyc_capital_pagado_otros_ingresos" value="{{ user.kyc_capital_pagado_otros_ingresos or '' }}">
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_total_activo" class="form-label">Total Activo</label>
+            <input type="number" class="form-control" id="kyc_total_activo" name="kyc_total_activo" value="{{ user.kyc_total_activo or '' }}">
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_total_pasivo" class="form-label">Total Pasivo</label>
+            <input type="number" class="form-control" id="kyc_total_pasivo" name="kyc_total_pasivo" value="{{ user.kyc_total_pasivo or '' }}">
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_productos_servicios_venden" class="form-label">Productos o Servicios que Venden</label>
+            <textarea class="form-control" id="kyc_productos_servicios_venden" name="kyc_productos_servicios_venden" rows="2">{{ user.kyc_productos_servicios_venden or '' }}</textarea>
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_porcentaje_efectivo" class="form-label">Porcentaje Aproximado que se Recibe en Efectivo</label>
+            <input type="text" class="form-control" id="kyc_porcentaje_efectivo" name="kyc_porcentaje_efectivo" value="{{ user.kyc_porcentaje_efectivo or '' }}">
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 4: Contacto -->
+      <div class="card mb-4">
+        <div class="card-header">
+          4. Contacto
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label for="kyc_telefono1" class="form-label">Teléfono Contacto Laboral</label>
+            <div class="input-group">
+              <select class="form-select" id="kyc_telefono1_country_code" style="width: 70px;" onchange="updatePhoneInput('kyc_telefono1')">
+                <option value="+1" selected>+1</option>
+                <option value="+">+</option>
+              </select>
+              <input type="text" class="form-control phone-input" id="kyc_telefono1" name="kyc_telefono1" value="{{ user.kyc_telefono1 or '' }}">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="kyc_extension" class="form-label">Extensión</label>
+            <input type="text" class="form-control" id="kyc_extension" name="kyc_extension" value="{{ user.kyc_extension or '' }}">
+          </div>
+          <div class="mb-3">
+            <label for="kyc_correo_electronico" class="form-label">Correo Electrónico</label>
+            <input type="email" class="form-control" id="kyc_correo_electronico" name="kyc_correo_electronico" value="{{ user.kyc_correo_electronico or '' }}">
+          </div>
+          <div class="mb-3 business-only">
+            <label for="kyc_pagina_web" class="form-label">Página Web</label>
+            <input type="url" class="form-control" id="kyc_pagina_web" name="kyc_pagina_web" value="{{ user.kyc_pagina_web or '' }}">
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 5: Proveedores / Referencias -->
+      <div class="card mb-4">
+        <div class="card-header bg-warning" id="section5Header">
+          5. {% if user.user_type == 'negocio' %}Principales Proveedores{% else %}Referencias Personales{% endif %} (3 entradas)
+        </div>
+        <div class="card-body">
+          {% for i in range(3) %}
+            <h5>Entrada {{ i+1 }}</h5>
+            <div class="mb-3">
+              <label class="form-label">Nombre</label>
+              <input type="text" class="form-control" name="kyc_proveedorRef{{ i+1 }}_nombre" value="{% if user.kyc_proveedores_referencias and user.kyc_proveedores_referencias|length > i %}{{ user.kyc_proveedores_referencias[i]['nombre'] }}{% else %}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">No. Identificación</label>
+              <input type="text" class="form-control" name="kyc_proveedorRef{{ i+1 }}_identificacion" maxlength="11" oninput="formatIdNumber(this)" value="{% if user.kyc_proveedores_referencias and user.kyc_proveedores_referencias|length > i %}{{ user.kyc_proveedores_referencias[i]['identificacion'] }}{% else %}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Teléfono</label>
+              <div class="input-group">
+                <select class="form-select" id="kyc_proveedorRef{{ i+1 }}_telefono_country_code" style="width: 70px;" onchange="updatePhoneInput('kyc_proveedorRef{{ i+1 }}_telefono')">
+                  <option value="+1" selected>+1</option>
+                  <option value="+">+</option>
+                </select>
+                <input type="text" class="form-control phone-input" id="kyc_proveedorRef{{ i+1 }}_telefono" name="kyc_proveedorRef{{ i+1 }}_telefono" value="{% if user.kyc_proveedores_referencias and user.kyc_proveedores_referencias|length > i %}{{ user.kyc_proveedores_referencias[i]['telefono'] }}{% else %}{% endif %}">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label slash-field-label" id="labelProdsServiciosVinculo{{ i+1 }}">
+                {% if user.user_type == 'negocio' %}Productos o servicios que venden{% else %}Vínculo{% endif %}
+              </label>
+              <input type="text" class="form-control" name="kyc_proveedorRef{{ i+1 }}_productosServiciosVinculo" value="{% if user.kyc_proveedores_referencias and user.kyc_proveedores_referencias|length > i %}{{ user.kyc_proveedores_referencias[i]['productosServiciosVinculo'] }}{% else %}{% endif %}">
+            </div>
+            <hr class="my-4">
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Section 6: Clientes (Solo Negocio) -->
+      <div class="card mb-4 business-only">
+        <div class="card-header bg-danger text-white">
+          6. Principales Clientes (3 entradas) - SOLO NEGOCIO
+        </div>
+        <div class="card-body">
+          {% for j in range(1,4) %}
+            <h5>Cliente {{ j }}</h5>
+            <div class="mb-3">
+              <label class="form-label">Nombre</label>
+              <input type="text" class="form-control" name="kyc_cliente{{ j }}_nombre">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">No. Identificación</label>
+              <input type="text" class="form-control" name="kyc_cliente{{ j }}_identificacion" maxlength="11" oninput="formatIdNumber(this)">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Teléfono</label>
+              <div class="input-group">
+                <select class="form-select" id="kyc_cliente{{ j }}_telefono_country_code" style="width: 70px;" onchange="updatePhoneInput('kyc_cliente{{ j }}_telefono')">
+                  <option value="+1" selected>+1</option>
+                  <option value="+">+</option>
+                </select>
+                <input type="text" class="form-control phone-input" id="kyc_cliente{{ j }}_telefono" name="kyc_cliente{{ j }}_telefono">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">País</label>
+              <input type="text" class="form-control" name="kyc_cliente{{ j }}_pais">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Tipo de Entidad</label>
+              <input type="text" class="form-control" name="kyc_cliente{{ j }}_tipoEntidad">
+            </div>
+            <hr class="my-4">
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Section 7: Referencias Comerciales -->
+      <div class="card mb-4">
+        <div class="card-header bg-dark text-white">
+          7. Referencias Comerciales (2 referencias)
+        </div>
+        <div class="card-body">
+          {% for k in range(1,3) %}
+            <h5>Referencia {{ k }}</h5>
+            <div class="mb-3">
+              <label class="form-label">Propósito de la Relación</label>
+              <input type="text" class="form-control" name="kyc_refCom{{ k }}_proposito" value="{% if user.kyc_referencias_comerciales and user.kyc_referencias_comerciales|length >= k %}{{ user.kyc_referencias_comerciales[k-1]['proposito'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Nombre</label>
+              <input type="text" class="form-control" name="kyc_refCom{{ k }}_nombre" value="{% if user.kyc_referencias_comerciales and user.kyc_referencias_comerciales|length >= k %}{{ user.kyc_referencias_comerciales[k-1]['nombre'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">No. Identificación</label>
+              <input type="text" class="form-control" name="kyc_refCom{{ k }}_identificacion" maxlength="11" oninput="formatIdNumber(this)" value="{% if user.kyc_referencias_comerciales and user.kyc_referencias_comerciales|length >= k %}{{ user.kyc_referencias_comerciales[k-1]['identificacion'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">País donde opera</label>
+              <input type="text" class="form-control" name="kyc_refCom{{ k }}_paisOpera" value="{% if user.kyc_referencias_comerciales and user.kyc_referencias_comerciales|length >= k %}{{ user.kyc_referencias_comerciales[k-1]['pais_opera'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Correo</label>
+              <input type="email" class="form-control" name="kyc_refCom{{ k }}_correo" value="{% if user.kyc_referencias_comerciales and user.kyc_referencias_comerciales|length >= k %}{{ user.kyc_referencias_comerciales[k-1]['correo'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Nombre de Contacto</label>
+              <input type="text" class="form-control" name="kyc_refCom{{ k }}_nombreContacto" value="{% if user.kyc_referencias_comerciales and user.kyc_referencias_comerciales|length >= k %}{{ user.kyc_referencias_comerciales[k-1]['nombre_contacto'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Teléfono</label>
+              <div class="input-group">
+                <select class="form-select" id="kyc_refCom{{ k }}_telefono_country_code" style="width: 70px;" onchange="updatePhoneInput('kyc_refCom{{ k }}_telefono')">
+                  <option value="+1" selected>+1</option>
+                  <option value="+">+</option>
+                </select>
+                <input type="text" class="form-control phone-input" id="kyc_refCom{{ k }}_telefono" name="kyc_refCom{{ k }}_telefono" value="{% if user.kyc_referencias_comerciales and user.kyc_referencias_comerciales|length >= k %}{{ user.kyc_referencias_comerciales[k-1]['telefono'] }}{% endif %}">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Dirección</label>
+              <input type="text" class="form-control" name="kyc_refCom{{ k }}_direccion" value="{% if user.kyc_referencias_comerciales and user.kyc_referencias_comerciales|length >= k %}{{ user.kyc_referencias_comerciales[k-1]['direccion'] }}{% endif %}">
+            </div>
+            <hr class="my-4">
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Section 8: Beneficiario Final (Solo Negocio) -->
+      {% if user.user_type == 'negocio' %}
+      <div class="card mb-4 business-only">
+        <div class="card-header">
+          8. Beneficiario Final (Solo Negocio)
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label">Nombre Completo</label>
+            <input type="text" class="form-control" name="kyc_beneficiarioFinal_nombreCompleto">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Ocupación</label>
+            <input type="text" class="form-control" name="kyc_beneficiarioFinal_ocupacion">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">No. Identificación</label>
+            <input type="text" class="form-control" name="kyc_beneficiarioFinal_identificacion" maxlength="11" oninput="formatIdNumber(this)">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Fecha de Nacimiento</label>
+            <input type="date" class="form-control" id="kyc_beneficiarioFinal_fechaNacimiento" name="kyc_beneficiarioFinal_fechaNacimiento" value="" data-display-value="">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Nacionalidad</label>
+            <input type="text" class="form-control" name="kyc_beneficiarioFinal_nacionalidad">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Teléfono</label>
+            <div class="input-group">
+              <select class="form-select" id="kyc_beneficiarioFinal_telefono_country_code" style="width: 70px;" onchange="updatePhoneInput('kyc_beneficiarioFinal_telefono')">
+                <option value="+1" selected>+1</option>
+                <option value="+">+</option>
+              </select>
+              <input type="text" class="form-control phone-input" id="kyc_beneficiarioFinal_telefono" name="kyc_beneficiarioFinal_telefono">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Dirección</label>
+            <input type="text" class="form-control" name="kyc_beneficiarioFinal_direccion">
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Section 9: Declaraciones -->
+      <div class="card mb-4">
+        <div class="card-header">
+          9. Declaraciones
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label">¿Ha estado usted (o la empresa) sujeto a investigaciones por actividades ilícitas o financiamiento del terrorismo?</label>
+            <select class="form-select" name="kyc_investigaciones_ilicitas">
+              <option value="">Seleccione</option>
+              <option value="si" {% if user.kyc_declaraciones and user.kyc_declaraciones.get("investigaciones_ilicitas") == "si" %}selected{% endif %}>Sí</option>
+              <option value="no" {% if user.kyc_declaraciones and user.kyc_declaraciones.get("investigaciones_ilicitas") == "no" %}selected{% endif %}>No</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Explicación (si aplica)</label>
+            <textarea class="form-control" name="kyc_explicacion_investigaciones" rows="2">{{ user.kyc_declaraciones.get("explicacion_investigaciones", "") if user.kyc_declaraciones else '' }}</textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">¿Es usted (o algún directivo/accionista) una Persona Expuesta Políticamente (PEP)?</label>
+            <select class="form-select" name="kyc_pep">
+              <option value="">Seleccione</option>
+              <option value="si" {% if user.kyc_declaraciones and user.kyc_declaraciones.get("pep") == "si" %}selected{% endif %}>Sí</option>
+              <option value="no" {% if user.kyc_declaraciones and user.kyc_declaraciones.get("pep") == "no" %}selected{% endif %}>No</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 10: Accionistas / Propietarios (Solo Negocio) -->
+      {% if user.user_type == 'negocio' %}
+      <div class="card mb-4 business-only">
+        <div class="card-header">
+          10. Accionistas / Propietarios (Hasta 5)
+        </div>
+        <div class="card-body">
+          {% for i in range(5) %}
+            <h5>Accionista/Propietario {{ i+1 }}</h5>
+            <div class="mb-3">
+              <label class="form-label">Nombre</label>
+              <input type="text" class="form-control" name="kyc_accProp{{ i+1 }}_nombre" value="{% if user.kyc_accProp and user.kyc_accProp|length > i %}{{ user.kyc_accProp[i]['nombre'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">No. Identificación</label>
+              <input type="text" class="form-control" name="kyc_accProp{{ i+1 }}_identificacion" maxlength="11" oninput="formatIdNumber(this)" value="{% if user.kyc_accProp and user.kyc_accProp|length > i %}{{ user.kyc_accProp[i]['identificacion'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Fecha de Nacimiento</label>
+              <input type="date" class="form-control" name="kyc_accProp{{ i+1 }}_fechaNacimiento" value="{% if user.kyc_accProp and user.kyc_accProp|length > i %}{{ user.kyc_accProp[i]['fechaNacimiento'] }}{% endif %}" data-display-value="">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Nacionalidad</label>
+              <input type="text" class="form-control" name="kyc_accProp{{ i+1 }}_nacionalidad" value="{% if user.kyc_accProp and user.kyc_accProp|length > i %}{{ user.kyc_accProp[i]['nacionalidad'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">% de Acciones</label>
+              <input type="number" step="0.01" class="form-control" name="kyc_accProp{{ i+1 }}_porcentajeAcciones" value="{% if user.kyc_accProp and user.kyc_accProp|length > i %}{{ user.kyc_accProp[i]['porcentajeAcciones'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Dirección</label>
+              <input type="text" class="form-control" name="kyc_accProp{{ i+1 }}_direccion" value="{% if user.kyc_accProp and user.kyc_accProp|length > i %}{{ user.kyc_accProp[i]['direccion'] }}{% endif %}">
+            </div>
+            <hr class="my-4">
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Section 11: Directores (Solo Negocio) -->
+      {% if user.user_type == 'negocio' %}
+      <div class="card mb-4 business-only">
+        <div class="card-header">
+          11. Directores (Solo Negocio)
+        </div>
+        <div class="card-body">
+          {% for i in range(2) %}
+            <h5>Director {{ i+1 }}</h5>
+            <div class="mb-3">
+              <label class="form-label">Nombre y Apellido</label>
+              <input type="text" class="form-control" name="kyc_director{{ i+1 }}_nombreApellido" value="{% if user.kyc_directores and user.kyc_directores|length > i %}{{ user.kyc_directores[i]['nombreApellido'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">No. Identificación</label>
+              <input type="text" class="form-control" name="kyc_director{{ i+1 }}_identificacion" maxlength="11" oninput="formatIdNumber(this)" value="{% if user.kyc_directores and user.kyc_directores|length > i %}{{ user.kyc_directores[i]['identificacion'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Cargo que Ocupa</label>
+              <input type="text" class="form-control" name="kyc_director{{ i+1 }}_cargo" value="{% if user.kyc_directores and user.kyc_directores|length > i %}{{ user.kyc_directores[i]['cargo'] }}{% endif %}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Teléfono</label>
+              <div class="input-group">
+                <select class="form-select" id="kyc_director{{ i+1 }}_telefono_country_code" style="width: 70px;" onchange="updatePhoneInput('kyc_director{{ i+1 }}_telefono')">
+                  <option value="+1" selected>+1</option>
+                  <option value="+">+</option>
+                </select>
+                <input type="text" class="form-control phone-input" id="kyc_director{{ i+1 }}_telefono" name="kyc_director{{ i+1 }}_telefono" value="{% if user.kyc_directores and user.kyc_directores|length > i %}{{ user.kyc_directores[i]['telefono'] }}{% endif %}">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Dirección</label>
+              <input type="text" class="form-control" name="kyc_director{{ i+1 }}_direccion" value="{% if user.kyc_directores and user.kyc_directores|length > i %}{{ user.kyc_directores[i]['direccion'] }}{% endif %}">
+            </div>
+            <hr class="my-4">
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Section 12: Intermediario de Operaciones (Opcional) -->
+      <div class="card mb-4">
+        <div class="card-header">
+          12. Intermediario de Operaciones (Opcional)
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label">Nombre</label>
+            <input type="text" class="form-control" name="kyc_intermediario_nombre" value="{{ user.kyc_intermediario_operaciones.get('nombre', '') if user.kyc_intermediario_operaciones else '' }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">No. Identificación</label>
+            <input type="text" class="form-control" name="kyc_intermediario_identificacion" maxlength="11" oninput="formatIdNumber(this)" value="{{ user.kyc_intermediario_operaciones.get('identificacion', '') if user.kyc_intermediario_operaciones else '' }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Puesto que Desempeña</label>
+            <input type="text" class="form-control" name="kyc_intermediario_puesto" value="{{ user.kyc_intermediario_operaciones.get('puesto', '') if user.kyc_intermediario_operaciones else '' }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Fecha de Nacimiento</label>
+            <input type="date" class="form-control" id="kyc_intermediario_fechaNacimiento" name="kyc_intermediario_fechaNacimiento" value="{{ user.kyc_intermediario_operaciones.get('fecha_nacimiento', '') if user.kyc_intermediario_operaciones else '' }}" data-display-value="{{ user.kyc_intermediario_operaciones.get('fecha_nacimiento', '') if user.kyc_intermediario_operaciones else '' }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Nacionalidad</label>
+            <input type="text" class="form-control" name="kyc_intermediario_nacionalidad" value="{{ user.kyc_intermediario_operaciones.get('nacionalidad', '') if user.kyc_intermediario_operaciones else '' }}">
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 13: Referencias Bancarias (2 Bancos) -->
+      <div class="card mb-4">
+        <div class="card-header">
+          13. Referencias Bancarias (2 Bancos)
+        </div>
+        <div class="card-body">
+          {% for i in range(2) %}
+            <h5>Banco {{ i+1 }}</h5>
+            {% set bank = user.kyc_referencias_bancarias[i] if user.kyc_referencias_bancarias and user.kyc_referencias_bancarias|length > i else {} %}
+            <div class="mb-3">
+              <label class="form-label">Nombre del Banco</label>
+              <input type="text" class="form-control" name="kyc_banco{{ i+1 }}_nombre" value="{{ bank.get('nombre_banco', '') }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Moneda</label>
+              <input type="text" class="form-control" name="kyc_banco{{ i+1 }}_moneda" value="{{ bank.get('moneda', '') }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Tipo de Cuenta</label>
+              <input type="text" class="form-control" name="kyc_banco{{ i+1 }}_tipoCuenta" value="{{ bank.get('tipo_cuenta', '') }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">No. de Cuenta</label>
+              <input type="text" class="form-control" name="kyc_banco{{ i+1 }}_noCuenta" value="{{ bank.get('numero_cuenta', '') }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Propósito de la Cuenta</label>
+              <input type="text" class="form-control" name="kyc_banco{{ i+1 }}_propositoCuenta" value="{{ bank.get('proposito_cuenta', '') }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Nombre del Oficial de Cuenta</label>
+              <input type="text" class="form-control" name="kyc_banco{{ i+1 }}_oficialCuenta" value="{{ bank.get('oficial_cuenta', '') }}">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Teléfono</label>
+              <div class="input-group">
+                <select class="form-select" id="kyc_banco{{ i+1 }}_telefono_country_code" style="width: 70px;" onchange="updatePhoneInput('kyc_banco{{ i+1 }}_telefono')">
+                  <option value="+1" selected>+1</option>
+                  <option value="+">+</option>
+                </select>
+                <input type="text" class="form-control phone-input" id="kyc_banco{{ i+1 }}_telefono" name="kyc_banco{{ i+1 }}_telefono" value="{{ bank.get('telefono', '') }}">
+              </div>
+            </div>
+            <hr class="my-4">
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Section 14: Documentos Requeridos -->
+      <div class="card mb-4">
+        <div class="card-header">
+          14. Documentos Requeridos
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label for="kyc_mi_cedula" class="form-label">Subir Copia de Mi Cédula (Obligatorio - PDF con escaneo de frente y reverso)</label>
+            <input type="file" class="form-control" id="kyc_mi_cedula" name="kyc_mi_cedula" accept=".pdf" required>
+            {% if user.copy_of_id and user.copy_of_id.get('mi_cedula') %}
+              <small class="form-text" style="color: green;">Has Subido Tu Cedula</small>
+            {% else %}
+              <small class="form-text" style="color: red;">No Has Subido Tu Cedula</small>
+            {% endif %}
+          </div>
+          <div class="mb-3">
+            <label for="kyc_cedula_intermediario" class="form-label">Subir Cédula del Intermediario de Operaciones (Obligatorio si hay datos en la Sección 12 - PDF con escaneo de frente y reverso)</label>
+            <input type="file" class="form-control" id="kyc_cedula_intermediario" name="kyc_cedula_intermediario" accept=".pdf">
+            {% if user.copy_of_id and user.copy_of_id.get('cedula_intermediario') %}
+              <small class="form-text" style="color: green;">Has Subido Tu Cedula</small>
+            {% else %}
+              <small class="form-text" style="color: red;">No Has Subido Tu Cedula</small>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Form Submit Button -->
+      <div class="text-center mb-4">
+        <button type="submit" class="btn btn-lg btn-primary">Guardar Formulario</button>
+      </div>
+    </form>
+
+    <!-- CHANGED: Instructions Section (no download/upload; we send for signing) -->
+    <div class="instructions">
+      <h2 class="text-center">Instrucciones</h2>
+      <div class="row mb-3">
+        <div class="col-12">
+          <h3>1. Guardar el formulario</h3>
+          <p>Revise que todos los datos sean correctos y haga clic en "Guardar Formulario" para almacenarlos en nuestro sistema.</p>
+        </div>
+      </div>
+      <div class="row mb-3">
+        <div class="col-12">
+          <h3>2. Firma electrónica</h3>
+          <p>Le enviaremos el formulario por correo para firma electrónica (ContractCentral). Siga el enlace del correo para completar la firma.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Toggle Button Functions
+    const btnPersona = document.getElementById('btnPersona');
+    const btnNegocio = document.getElementById('btnNegocio');
+    const userTypeInput = document.getElementById('user_type');
+    const businessOnlyElements = document.querySelectorAll('.business-only');
+    const section5Header = document.getElementById('section5Header');
+
+    const slashLabelsMap = {
+      "labelLugarConstitucionPaisCiudadania": ["País Ciudadanía", "Lugar de constitución"],
+      "labelRncCedula": ["Cédula", "RNC"],
+      "labelFechaConstitucionNacimiento": ["Fecha de Nacimiento", "Fecha de Constitución"],
+      "labelRazonSocialNombreCompleto": ["Nombre Completo", "Razón Social"],
+      "labelActividadEconomicaTrabajo": ["Compañía Donde Trabaja", "Actividad Económica"],
+      "labelSectorEconomicoPosicion": ["Posición", "Sector Económico"],
+      "labelVentasIngresosSalario": ["Ingreso", "Ventas o Ingresos"],
+      "labelCapitalPagadoOtrosIngresos": ["Ingresos adicionales", "Capital Pagado"],
+      "labelProdsServiciosVinculo1": ["Vínculo", "Productos o servicios que venden"],
+      "labelProdsServiciosVinculo2": ["Vínculo", "Productos o servicios que venden"],
+      "labelProdsServiciosVinculo3": ["Vínculo", "Productos o servicios que venden"]
+    };
+
+    function setType(type) {
+      if (type === 'negocio') {
+        btnNegocio.classList.replace('btn-secondary', 'btn-primary');
+        btnPersona.classList.replace('btn-primary', 'btn-secondary');
+        userTypeInput.value = 'negocio';
+      } else {
+        btnPersona.classList.replace('btn-secondary', 'btn-primary');
+        btnNegocio.classList.replace('btn-primary', 'btn-secondary');
+        userTypeInput.value = 'persona';
+      }
+      updateFormDisplay();
+    }
+
+    function updatePhoneInput(inputId) {
+      const countryCode = document.getElementById(`${inputId}_country_code`).value;
+      const input = document.getElementById(inputId);
+
+      input.classList.remove('border-danger');
+      input.removeEventListener('input', formatPhoneNumber);
+      input.removeEventListener('input', restrictPlusInput);
+
+      if (countryCode === '+1') {
+        input.placeholder = '(xxx) xxx-xxxx';
+        input.addEventListener('input', formatPhoneNumber);
+      } else {
+        input.placeholder = 'Enter phone number';
+        input.addEventListener('input', restrictPlusInput);
+      }
+    }
+
+    function formatPhoneNumber(event) {
+      const input = event.target;
+      let value = input.value.replace(/\D/g, '');
+      if (value.length > 10) value = value.slice(0, 10);
+      if (value.startsWith('1')) value = value.slice(1);
+      if (value.length > 6) {
+        input.value = `(${value.slice(0, 3)}) ${value.slice(3, 6)}-${value.slice(6)}`;
+      } else if (value.length > 3) {
+        input.value = `(${value.slice(0, 3)}) ${value.slice(3)}`;
+      } else if (value.length > 0) {
+        input.value = `(${value}`;
+      } else {
+        input.value = '';
+      }
+      input.classList.toggle('border-danger', value.length > 0 && value.length < 10);
+    }
+
+    function restrictPlusInput(event) {
+      const input = event.target;
+      let value = input.value.replace(/[^0-9]/g, '');
+      if (value.startsWith('1')) value = value.slice(1);
+      input.value = value;
+    }
+
+    function formatIdNumber(input) {
+      let value = input.value.replace(/\D/g, '');
+      if (value.length > 11) value = value.slice(0, 11);
+      if (value.length === 11) {
+        input.value = `${value.slice(0, 3)}-${value.slice(3, 10)}-${value.slice(10)}`;
+      } else {
+        input.value = value;
+      }
+    }
+
+    function formatDateToSpanish(dateStr) {
+      if (!dateStr) return '';
+      const [year, month, day] = dateStr.split('-');
+      return `${day}/${month}/${year}`;
+    }
+
+    function updateDateDisplay(input) {
+      const isoDate = input.value;
+      if (isoDate) {
+        input.setAttribute('data-display-value', formatDateToSpanish(isoDate));
+      }
+    }
+
+    function updateFormDisplay() {
+      const isBusiness = userTypeInput.value === 'negocio';
+      businessOnlyElements.forEach(el => {
+        el.style.display = isBusiness ? "block" : "none";
+      });
+      section5Header.textContent = isBusiness
+        ? "5. Principales Proveedores (3 entradas)"
+        : "5. Referencias Personales (3 entradas)";
+      for (const labelId in slashLabelsMap) {
+        const labelElem = document.getElementById(labelId);
+        if (labelElem) {
+          const [personalLabel, businessLabel] = slashLabelsMap[labelId];
+          labelElem.innerHTML = isBusiness ? businessLabel : personalLabel;
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const defaultType = userTypeInput.value || 'persona';
+      setType(defaultType);
+
+      // Initialize phone inputs
+      updatePhoneInput('kyc_telefono1');
+      updatePhoneInput('kyc_proveedorRef1_telefono');
+      updatePhoneInput('kyc_proveedorRef2_telefono');
+      updatePhoneInput('kyc_proveedorRef3_telefono');
+      updatePhoneInput('kyc_refCom1_telefono');
+      updatePhoneInput('kyc_refCom2_telefono');
+      updatePhoneInput('kyc_beneficiarioFinal_telefono');
+      updatePhoneInput('kyc_cliente1_telefono');
+      updatePhoneInput('kyc_cliente2_telefono');
+      updatePhoneInput('kyc_cliente3_telefono');
+      updatePhoneInput('kyc_director1_telefono');
+      updatePhoneInput('kyc_director2_telefono');
+      updatePhoneInput('kyc_banco1_telefono');
+      updatePhoneInput('kyc_banco2_telefono');
+
+      const dateInputs = [
+        'kyc_fecha_constitucion_nacimiento',
+        'kyc_beneficiarioFinal_fechaNacimiento',
+        'kyc_accProp1_fechaNacimiento',
+        'kyc_accProp2_fechaNacimiento',
+        'kyc_accProp3_fechaNacimiento',
+        'kyc_accProp4_fechaNacimiento',
+        'kyc_accProp5_fechaNacimiento',
+        'kyc_intermediario_fechaNacimiento'
+      ];
+      dateInputs.forEach(id => {
+        const input = document.getElementById(id);
+        if (input) {
+          updateDateDisplay(input);
+          input.addEventListener('change', function() {
+            updateDateDisplay(this);
+          });
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,630 @@
+{% extends "base.html" %}
+{% block head_extra %}
+  <!-- Ensure UTF-8 encoding -->
+  <meta charset="UTF-8">
+{% endblock %}
+{% block content %}
+<!-- Bootstrap CSS/JS and Font Awesome -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<style>
+  body {
+    background-color: #f8f9fa;
+  }
+  .section-header {
+    margin: 2rem 0 1rem;
+  }
+  .table-responsive {
+    margin-bottom: 2rem;
+  }
+  .btn-confirm-signed {
+    background-color: #28a745;
+    color: #ffffff;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .doc-icon {
+    color: #007bff;
+    cursor: pointer;
+    font-size: 18px;
+  }
+  .doc-icon:hover {
+    color: #0056b3;
+  }
+  
+</style>
+
+<div class="container mt-5">
+  <!-- Add System User Button -->
+  <div class="mb-4">
+    <a href="{{ url_for('register') }}" class="btn btn-primary btn-sm">Agregar Agentes del Sistema</a>
+
+{% if (g.user_type or '') != 'Broker' %}
+  <a href="{{ url_for('admin_legal_users') }}" class="btn btn-primary btn-sm">
+    Notificaciones y Permisos
+  </a>
+{% endif %}
+
+  </div>
+
+  <!-- Recap Table: KPIs by User Type -->
+  <div class="card mb-4">
+    <div class="card-header text-white" style="background-color: #607D8B;">
+      KPIs por Tipo de Usuario
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm" style="border-radius: 8px; overflow: hidden;">
+          <tr>
+            <th class="text-center fw-bold">Admin</th>
+            <th class="text-center fw-bold">Broker</th>
+            <th class="text-center fw-bold">Legal</th>
+          </tr>
+          <tr>
+            <td class="text-center fw-bold">{{ "{:,}".format(system_user_kpi['Admin']) }}</td>
+            <td class="text-center fw-bold">{{ "{:,}".format(system_user_kpi['Broker']) }}</td>
+            <td class="text-center fw-bold">{{ "{:,}".format(system_user_kpi['Legal']) }}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+{# ----------  Broker Companies Section  ---------- #}
+<h3 class="section-header">Empresas de Corretaje</h3>
+<div class="table-responsive">
+  <table class="table table-bordered table-sm">
+    <thead class="table-info">
+      <tr>
+        <th class="text-center fw-bold">ID</th>
+        <th class="text-center fw-bold">Nombre&nbsp;de&nbsp;la&nbsp;Empresa</th>
+        <th class="text-center fw-bold">Forma</th>
+        <th class="text-center fw-bold">Contacto</th>
+        <th class="text-center fw-bold">Email</th>
+        <th class="text-center fw-bold">Estado</th>
+        <th class="text-center fw-bold">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+
+    {% for company in broker_companies %}
+      {# ---------- how many docs are missing? ---------- #}
+      {% if (company.forma or '').lower() == 'independente' %}
+          {% set missing = 1 if not company.cedula_url else 0 %}
+      {% else %}
+          {% set missing = 0 %}
+          {% if not company.registro_url %}{% set missing = missing + 1 %}{% endif %}
+          {% if not company.acta_url     %}{% set missing = missing + 1 %}{% endif %}
+          {% if not company.cedula_url   %}{% set missing = missing + 1 %}{% endif %}
+      {% endif %}
+
+      <tr>
+        <td class="text-center">{{ company.id }}</td>
+        <td>{{ company.company_name }}</td>
+        <td class="text-center">{{ company.forma or '-' }}</td>
+        <td>{{ company.company_contact_name }}</td>
+        <td>{{ company.company_email }}</td>
+
+        <td class="text-center">
+          {% if company.is_active %}
+            <span class="text-success fw-bold">Activa</span>
+          {% else %}
+            {% if missing > 0 %}
+              <span class="text-warning fw-bold">
+                Pendiente {{ missing }} documento{% if missing > 1 %}s{% endif %}
+              </span>
+            {% else %}
+              {# all required docs are in; choose which modal to open #}
+              {% if company.contract_url %}
+                <button  class="btn btn-sm btn-info"
+                         data-bs-toggle="modal"
+                         data-bs-target="#confirmCompanyModal{{ company.id }}">
+                  Aprobar
+                </button>
+              {% else %}
+                <button  class="btn btn-sm btn-info"
+                         data-bs-toggle="modal"
+                         data-bs-target="#uploadContractModal{{ company.id }}">
+                  Aprobar
+                </button>
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        </td>
+
+        <td class="text-center">
+          <div class="btn-group" role="group">
+            <button class="btn btn-warning btn-sm"
+                    data-bs-toggle="modal"
+                    data-bs-target="#editBrokerCompanyModal{{ company.id }}">
+              Editar
+            </button>
+
+            {% if show_company_actions %}
+              <form action="{{ url_for('delete_broker_company', company_id=company.id) }}"
+                    method="POST"
+                    onsubmit="return confirm('&iquest;Est&aacute; seguro de eliminar esta empresa?');"
+                    style="margin:0;padding:0;">
+                <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+              </form>
+            {% endif %}
+
+            <button class="btn btn-info btn-sm"
+                    data-bs-toggle="modal"
+                    data-bs-target="#companyModal{{ company.id }}">
+              Ver
+            </button>
+          </div>
+        </td>
+      </tr>
+
+      {# ---------- Confirmation modal (CONTRACT ALREADY UPLOADED) ---------- #}
+      {% if not company.is_active and company.contract_url and missing == 0 %}
+      <div class="modal fade" id="confirmCompanyModal{{ company.id }}" tabindex="-1"
+           aria-labelledby="confirmCompanyModalLabel{{ company.id }}" aria-hidden="true">
+        <div class="modal-dialog">
+          <form method="POST" action="{{ url_for('confirm_company', company_id=company.id) }}">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="confirmCompanyModalLabel{{ company.id }}">
+                  Confirmar Empresa: {{ company.company_name }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <p>Por favor verifique los siguientes documentos:</p>
+                <ul class="small">
+                  <li><strong>Contrato Firmado:</strong> <a href="{{ company.contract_url }}" target="_blank">Ver</a></li>
+                  {% if company.registro_url %}
+                    <li><strong>Registro Mercantil:</strong> <a href="{{ company.registro_url }}" target="_blank">Ver</a></li>
+                    <li><strong>Acta de RNC:</strong> <a href="{{ company.acta_url }}" target="_blank">Ver</a></li>
+                  {% endif %}
+                  <li><strong>C&eacute;dula:</strong> <a href="{{ company.cedula_url }}" target="_blank">Ver</a></li>
+                </ul>
+                <p>&iquest;Desea activar esta empresa?</p>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success">Confirmar Empresa</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+      {# ---------- Upload-contract modal (NO CONTRACT YET) ---------- #}
+      {% if not company.is_active and not company.contract_url and missing == 0 %}
+      <div class="modal fade" id="uploadContractModal{{ company.id }}" tabindex="-1"
+           aria-labelledby="uploadContractModalLabel{{ company.id }}" aria-hidden="true">
+        <div class="modal-dialog">
+          <form method="POST" action="{{ url_for('confirm_company', company_id=company.id) }}"
+                enctype="multipart/form-data">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="uploadContractModalLabel{{ company.id }}">
+                  Subir Contrato Firmado  {{ company.company_name }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div class="mb-3">
+                  <label class="form-label">Contrato firmado (PDF)</label>
+                  <input type="file" name="contract_file" accept=".pdf" class="form-control" required>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-success">Subir y Activar</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+    {% endfor %}
+
+    </tbody>
+  </table>
+</div>
+
+
+
+  <!-- System Users Summary Section -->
+  <h3 class="section-header">Resumen de Usuarios Agentes</h3>
+
+  <!-- ADMIN -->
+  {% if "System Users - Admin" in users_grouped_by_status %}
+    {% set admin_users = users_grouped_by_status["System Users - Admin"] %}
+    <h5>Admin</h5>
+    <table class="table table-bordered">
+      <thead class="table-info">
+        <tr>
+          <th colspan="7" class="text-center"><strong>Usuarios del Sistema - Admin</strong></th>
+        </tr>
+        <tr class="table-dark">
+          <th>ID</th>
+          <th>Nombre</th>
+          <th>Email</th>
+          <th>M&oacute;vil</th>
+          <th>Estado</th>
+          <th>Doc</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in admin_users %}
+          <tr>
+            <td>{{ user.id }}</td>
+            <td>{{ user.name }} {{ user.last_name }}</td>
+            <td>{{ user.email }}</td>
+            <td>{{ user.mobile }}</td>
+            <td>
+              {% if user.parsed_document_pending %}
+                {% if "Status 1" in user.parsed_document_pending and user.parsed_document_pending["Status 1"] == "Broker Contract Sent" %}
+                  <span class="status-sent">Enviado</span>
+                {% elif "Status 2" in user.parsed_document_pending and user.parsed_document_pending["Status 2"] == "Broker Contract Uploaded" %}
+                  <button class="btn-confirm-signed" onclick="confirmSigned({{ user.id }})">Confirmar Firmado</button>
+                {% elif "Status 3" in user.parsed_document_pending and user.parsed_document_pending["Status 3"] == "Broker Contract Signed" %}
+                  <span class="status-signed">Firmado</span>
+                {% else %}
+                  {{ user.parsed_document_pending }}
+                {% endif %}
+              {% endif %}
+            </td>
+            <td>
+              {% if user.parsed_other_documents and user.parsed_other_documents|length > 0 %}
+                <a href="{{ user.parsed_other_documents[0] }}" target="_blank" title="Ver Documento">
+                  <i class="fas fa-file-alt doc-icon"></i>
+                </a>
+              {% endif %}
+            </td>
+            <td>
+              <button class="btn btn-danger btn-sm" onclick="deleteUser({{ user.id }})">Eliminar</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <!-- BROKERS -->
+  {% if "System Users - Broker" in users_grouped_by_status %}
+    {% set broker_users = users_grouped_by_status["System Users - Broker"] %}
+    {% for firm, group in broker_users|groupby('firm_name') %}
+      <h5>Broker - {{ firm if firm else "N/A" }}</h5>
+      <table class="table table-bordered">
+        <thead class="table-info">
+          <tr>
+            <th colspan="7" class="text-center"><strong>Usuarios del Sistema - Broker (Firma: {{ firm if firm else "N/A" }})</strong></th>
+          </tr>
+          <tr class="table-dark">
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Email</th>
+            <th>M&oacute;vil</th>
+            <th>Estado</th>
+            <th>Doc</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in group %}
+            <tr>
+              <td>{{ user.id }}</td>
+              <td>{{ user.name }} {{ user.last_name }}</td>
+              <td>{{ user.email }}</td>
+              <td>{{ user.mobile }}</td>
+              <td>
+                {% if user.parsed_document_pending %}
+                  {% if "Status 1" in user.parsed_document_pending and user.parsed_document_pending["Status 1"] == "Broker Contract Sent" %}
+                    <span class="status-sent">Enviado</span>
+                  {% elif "Status 2" in user.parsed_document_pending and user.parsed_document_pending["Status 2"] == "Broker Contract Uploaded" %}
+                    <button class="btn-confirm-signed" onclick="confirmSigned({{ user.id }})">Confirmar Firmado</button>
+                  {% elif "Status 3" in user.parsed_document_pending and user.parsed_document_pending["Status 3"] == "Broker Contract Signed" %}
+                    <span class="status-signed">Firmado</span>
+                  {% else %}
+                    {{ user.parsed_document_pending }}
+                  {% endif %}
+                {% endif %}
+              </td>
+              <td>
+                {% if user.parsed_other_documents and user.parsed_other_documents|length > 0 %}
+                  <a href="{{ user.parsed_other_documents[0] }}" target="_blank" title="Ver Documento">
+                    <i class="fas fa-file-alt doc-icon"></i>
+                  </a>
+                {% endif %}
+              </td>
+              <td>
+                <button class="btn btn-danger btn-sm" onclick="deleteUser({{ user.id }})">Eliminar</button>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endfor %}
+  {% endif %}
+
+  <!-- LEGAL -->
+  {% if "System Users - Legal" in users_grouped_by_status %}
+    {% set legal_users = users_grouped_by_status["System Users - Legal"] %}
+    <h5>Legal</h5>
+    <table class="table table-bordered">
+      <thead class="table-info">
+        <tr>
+          <th colspan="7" class="text-center"><strong>Usuarios del Sistema - Legal</strong></th>
+        </tr>
+        <tr class="table-dark">
+          <th>ID</th>
+          <th>Nombre</th>
+          <th>Email</th>
+          <th>M&oacute;vil</th>
+          <th>Estado</th>
+          <th>Doc</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in legal_users %}
+          <tr>
+            <td>{{ user.id }}</td>
+            <td>{{ user.name }} {{ user.last_name }}</td>
+            <td>{{ user.email }}</td>
+            <td>{{ user.mobile }}</td>
+            <td>
+              {% if user.parsed_document_pending %}
+                {% if "Status 1" in user.parsed_document_pending and user.parsed_document_pending["Status 1"] == "Broker Contract Sent" %}
+                  <span class="status-sent">Enviado</span>
+                {% elif "Status 2" in user.parsed_document_pending and user.parsed_document_pending["Status 2"] == "Broker Contract Uploaded" %}
+                  <button class="btn-confirm-signed" onclick="confirmSigned({{ user.id }})">Confirmar Firmado</button>
+                {% elif "Status 3" in user.parsed_document_pending and user.parsed_document_pending["Status 3"] == "Broker Contract Signed" %}
+                  <span class="status-signed">Firmado</span>
+                {% else %}
+                  {{ user.parsed_document_pending }}
+                {% endif %}
+              {% endif %}
+            </td>
+            <td>
+              {% if user.parsed_other_documents and user.parsed_other_documents|length > 0 %}
+                <a href="{{ user.parsed_other_documents[0] }}" target="_blank" title="Ver Documento">
+                  <i class="fas fa-file-alt doc-icon"></i>
+                </a>
+              {% endif %}
+            </td>
+            <td>
+              <button class="btn btn-danger btn-sm" onclick="deleteUser({{ user.id }})">Eliminar</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>
+
+<!-- Edit Broker Company Modals -->
+{% for company in broker_companies %}
+<div class="modal fade" id="editBrokerCompanyModal{{ company.id }}" tabindex="-1" aria-labelledby="editBrokerCompanyModalLabel{{ company.id }}" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('edit_broker_company', company_id=company.id) }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="editBrokerCompanyModalLabel{{ company.id }}">Editar Empresa de Corretaje: {{ company.company_name }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="company_name_{{ company.id }}" class="form-label">Nombre de la Empresa</label>
+            <input type="text" class="form-control" id="company_name_{{ company.id }}" name="company_name" value="{{ company.company_name }}" required>
+          </div>
+          <div class="mb-3">
+            <label for="company_tax_id_{{ company.id }}" class="form-label">RNC/ID Tributario</label>
+            <input type="text" class="form-control" id="company_tax_id_{{ company.id }}" name="company_tax_id" value="{{ company.company_tax_id }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_reg_number_{{ company.id }}" class="form-label">N&ordm; de Registro</label>
+            <input type="text" class="form-control" id="company_reg_number_{{ company.id }}" name="company_reg_number" value="{{ company.company_reg_number }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_phone_{{ company.id }}" class="form-label">Tel&eacute;fono</label>
+            <input type="text" class="form-control" id="company_phone_{{ company.id }}" name="company_phone" value="{{ company.company_phone }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_address_{{ company.id }}" class="form-label">Direcci&oacute;n</label>
+            <input type="text" class="form-control" id="company_address_{{ company.id }}" name="company_address" value="{{ company.company_address }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_city_{{ company.id }}" class="form-label">Ciudad</label>
+            <input type="text" class="form-control" id="company_city_{{ company.id }}" name="company_city" value="{{ company.company_city }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_state_{{ company.id }}" class="form-label">Provincia/Estado</label>
+            <input type="text" class="form-control" id="company_state_{{ company.id }}" name="company_state" value="{{ company.company_state }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_zip_{{ company.id }}" class="form-label">C&oacute;digo Postal</label>
+            <input type="text" class="form-control" id="company_zip_{{ company.id }}" name="company_zip" value="{{ company.company_zip }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_country_{{ company.id }}" class="form-label">Pa&iacute;s</label>
+            <input type="text" class="form-control" id="company_country_{{ company.id }}" name="company_country" value="{{ company.company_country }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_email_{{ company.id }}" class="form-label">Email</label>
+            <input type="email" class="form-control" id="company_email_{{ company.id }}" name="company_email" value="{{ company.company_email }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_contact_name_{{ company.id }}" class="form-label">Nombre del Contacto</label>
+            <input type="text" class="form-control" id="company_contact_name_{{ company.id }}" name="company_contact_name" value="{{ company.company_contact_name }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_contact_phone_{{ company.id }}" class="form-label">Tel&eacute;fono del Contacto</label>
+            <input type="text" class="form-control" id="company_contact_phone_{{ company.id }}" name="company_contact_phone" value="{{ company.company_contact_phone }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_contact_mobile_{{ company.id }}" class="form-label">Celular del Contacto</label>
+            <input type="text" class="form-control" id="company_contact_mobile_{{ company.id }}" name="company_contact_mobile" value="{{ company.company_contact_mobile }}">
+          </div>
+          <div class="mb-3">
+            <label for="company_contact_email_{{ company.id }}" class="form-label">Email del Contacto</label>
+            <input type="email" class="form-control" id="company_contact_email_{{ company.id }}" name="company_contact_email" value="{{ company.company_contact_email }}">
+          </div>
+          <div class="mb-3">
+            <label for="commission_rate_{{ company.id }}" class="form-label">Tasa de Comisi&oacute;n (%)</label>
+            <input type="number" step="0.01" class="form-control" id="commission_rate_{{ company.id }}" name="commission_rate" value="{{ company.commission_rate }}">
+          </div>
+          <div class="mb-3">
+            <label for="assets_to_increase_{{ company.id }}" class="form-label">Activos para Incrementar</label>
+            <input type="number" class="form-control" id="assets_to_increase_{{ company.id }}" name="assets_to_increase" value="{{ company.assets_to_increase }}">
+          </div>
+          <div class="mb-3">
+            <label for="commission_rate_after_increase_{{ company.id }}" class="form-label">Tasa de Comisi&oacute;n tras Incremento (%)</label>
+            <input type="number" step="0.01" class="form-control" id="commission_rate_after_increase_{{ company.id }}" name="commission_rate_after_increase" value="{{ company.commission_rate_after_increase }}">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-success">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<!-- Broker Company Details Modals -->
+{% for company in broker_companies %}
+<div class="modal fade" id="companyModal{{ company.id }}" tabindex="-1" aria-labelledby="companyModalLabel{{ company.id }}" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="companyModalLabel{{ company.id }}">Detalles de la Empresa: {{ company.company_name }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <h6>Informaci&oacute;n de la Empresa</h6>
+        <p><strong>Nombre:</strong> {{ company.company_name }}</p>
+        <p><strong>N&ordm; de Registro:</strong> {{ company.company_reg_number }}</p>
+        <p><strong>Tel&eacute;fono:</strong> {{ company.company_phone }}</p>
+        <p>
+          <strong>Direcci&oacute;n:</strong>
+          {{ company.company_address }}, {{ company.company_city }}, {{ company.company_state }},
+          {{ company.company_zip }}, {{ company.company_country }}
+        </p>
+        <p><strong>Email:</strong> {{ company.company_email }}</p>
+        <hr>
+        <h6>Informaci&oacute;n de Contacto</h6>
+        <p><strong>Nombre del Contacto:</strong> {{ company.company_contact_name }}</p>
+        <p><strong>Tel&eacute;fono del Contacto:</strong> {{ company.company_contact_phone }}</p>
+        <p><strong>Celular del Contacto:</strong> {{ company.company_contact_mobile }}</p>
+        <p><strong>Email del Contacto:</strong> {{ company.company_contact_email }}</p>
+        <hr>
+        <h6>Comisi&oacute;n y Activos</h6>
+        <p><strong>Comisi&oacute;n (%):</strong> {{ company.commission_rate }}</p>
+        <p><strong>Activos a Incrementar:</strong> {{ company.assets_to_increase }}</p>
+        <p><strong>Comisi&oacute;n Despu&eacute;s del Incremento (%):</strong> {{ company.commission_rate_after_increase }}</p>
+        <hr>
+        <h6>Documentos</h6>
+        <p>
+          <strong>Contrato Firmado:</strong>
+          {% if company.contract_url %}
+            <a href="{{ company.contract_url }}" target="_blank">Ver</a>
+          {% else %}
+            No subido
+          {% endif %}
+        </p>
+        <p>
+          <strong>Registro Mercantil:</strong>
+          {% if company.registro_url %}
+            <a href="{{ company.registro_url }}" target="_blank">Ver</a>
+          {% else %}
+            No subido
+          {% endif %}
+        </p>
+        <p>
+          <strong>Acta de RNC:</strong>
+          {% if company.acta_url %}
+            <a href="{{ company.acta_url }}" target="_blank">Ver</a>
+          {% else %}
+            No subido
+          {% endif %}
+        </p>
+        <p>
+          <strong>C&eacute;dula del Gerente:</strong>
+          {% if company.cedula_url %}
+            <a href="{{ company.cedula_url }}" target="_blank">Ver</a>
+          {% else %}
+            No subido
+          {% endif %}
+        </p>
+        <hr>
+        <p>
+          <strong>Estado:</strong>
+          {% set missing = 0 %}
+          {% if not company.contract_url %}{% set missing = missing + 1 %}{% endif %}
+          {% if not company.registro_url %}{% set missing = missing + 1 %}{% endif %}
+          {% if not company.acta_url %}{% set missing = missing + 1 %}{% endif %}
+          {% if not company.cedula_url %}{% set missing = missing + 1 %}{% endif %}
+          {% if company.is_active %}
+            <span class="text-success fw-bold">Activa</span>
+          {% else %}
+            {% if missing == 4 %}
+              <span class="text-warning fw-bold">Contrato Enviado</span>
+            {% elif missing > 0 %}
+              <span class="text-warning fw-bold">Pendiente {{ missing }} carga{% if missing > 1 %}s{% endif %}</span>
+            {% else %}
+              <span class="text-info fw-bold">Lista para Confirmaci&oacute;n</span>
+            {% endif %}
+          {% endif %}
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+
+<script>
+function deleteUser(userId) {
+  if (confirm('&iquest;Est&aacute; seguro de eliminar este usuario?')) {
+    fetch(`/delete_user/${userId}`, { method: 'DELETE' })
+      .then(response => {
+        if (response.ok) {
+          location.reload();
+        } else {
+          alert('Error al eliminar el usuario.');
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        alert('Error al eliminar el usuario.');
+      });
+  }
+}
+
+function confirmSigned(userId) {
+  if (confirm('&iquest;Desea confirmar este contrato como firmado?')) {
+    fetch(`/broker_contract_signed/${userId}`, { method: 'POST' })
+      .then(response => {
+        if (response.ok) {
+          location.reload();
+        } else {
+          alert('Error al confirmar el contrato.');
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        alert('Error al confirmar el contrato.');
+      });
+  }
+}
+
+
+</script>
+{% endblock %}

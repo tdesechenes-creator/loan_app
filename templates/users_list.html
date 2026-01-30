@@ -1,0 +1,952 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+  .kyc-main-info{width:100%;padding:1rem;background:#fff;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.1);margin-bottom:2rem;border:2px solid #007bff}
+  .kyc-scrollable{width:100%;max-height:600px;overflow-y:auto;padding:15px;background:#f8f9fa;border-radius:8px}
+  .kyc-section{width:100%;padding:1.5rem;background:#fff;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.1);margin-bottom:2rem}
+  .kyc-json-card{width:100%;padding:1.5rem;background:#f1f3f5;border-radius:8px;margin-bottom:1rem;border:1px solid #ddd}
+  .kyc-row{display:flex;flex-wrap:wrap;gap:10px}
+  .kyc-row>.col-md-4{flex:1 0 0;min-width:250px;padding:8px}
+  table.table td,table.table th{white-space:nowrap;font-size:.85rem;vertical-align:middle}
+  .table-inquiries{table-layout:auto;width:100%}
+  .accordion-button{font-weight:700;font-size:1.1rem}
+  .broker-header{padding:8px;margin-bottom:12px;border-left:4px solid #6c757d;background:#f8f9fa;border-radius:4px;font-size:1.1rem;color:#333}
+  .document-icon{font-size:100px;margin-bottom:10px;color:#007bff}
+  .late-fee-row{display:none;background:#ffe6e6;font-style:italic}
+  .user-overview-link{font-weight:600;text-decoration:underline;cursor:pointer}
+
+  /* Pretty user overview modal */
+  #userOverviewModal .modal-header{background:#0d6efd;color:#fff}
+  #userOverviewModal .card{border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);border:1px solid #e9ecef}
+  #userOverviewModal .kv-row{display:flex;justify-content:space-between;padding:.5rem 0;border-bottom:1px dashed #e5e7eb}
+  #userOverviewModal .kv-row:last-child{border-bottom:0}
+  #userOverviewModal .kv-row .k{color:#6b7280}
+  #userOverviewModal .section-title{font-weight:700;font-size:1rem;margin:.25rem 0 .5rem}
+  #userOverviewModal .table-assets tbody tr{cursor:pointer}
+  #userOverviewModal .table-assets tbody tr:hover{background:#f8fafc}
+  #userOverviewModal .badge-cap{background:#eef3ff;color:#3056d3;border:1px solid #dce6ff}
+</style>
+
+<div class="container mt-5">
+
+{% if g.user_type == 'Broker' %}
+  <div class="mb-4"><a href="{{ url_for('add_user') }}" class="btn btn-primary btn-sm">Separar una unidad</a></div>
+{% elif session['user_permissions'].get('Create Users', 'NO') == 'YES' %}
+  <div class="mb-4"><a href="{{ url_for('add_user') }}" class="btn btn-primary btn-sm">Separar una unidad</a></div>
+{% endif %}
+
+  <!-- KPI -->
+  <h3 class="mb-4">Resumen</h3>
+  <div class="card mb-4">
+    <div class="card-header text-white" style="background:#607D8B;">KPIs</div>
+    <div class="card-body">
+      <table class="table table-bordered table-sm mb-0">
+        <tr><th class="text-center">Reservado</th><th class="text-center">En contrato</th><th class="text-center">Pr&eacute;stamo activo</th></tr>
+        <tr>
+          <td class="text-center fw-bold">{{ kpi["Reserved"] }}</td>
+          <td class="text-center fw-bold">{{ kpi["In Contract"] }}</td>
+          <td class="text-center fw-bold">{{ kpi["Loan Active"] }}</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ACCORDION -->
+  <h3>Activos en proceso</h3><hr>
+  <div class="accordion" id="statusAccordion">
+    {% for status, companies in users_by_status.items() %}
+      {% set ns = namespace(total=0) %}
+      {% for _c,_b in companies.items() %}
+        {% for _lbl,_uu in _b.items() %}
+          {% for _u in _uu %}{% set ns.total = ns.total + (_u.assets|length) %}{% endfor %}
+        {% endfor %}
+      {% endfor %}
+      {% set slug = status|lower|replace(' ', '_') %}
+      <div class="accordion-item mb-3">
+        <h2 class="accordion-header" id="heading-{{ slug }}">
+          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-{{ slug }}">{{ status }} ({{ ns.total }})</button>
+        </h2>
+        <div id="collapse-{{ slug }}" class="accordion-collapse collapse">
+          <div class="accordion-body">
+            {% for company_name, brokers in companies.items() %}
+              <h4 class="mb-3">Firma de corretaje: {{ company_name }}</h4>
+              {% for broker_label, users in brokers.items() %}
+                <div class="broker-header">Agente: <span class="badge bg-secondary">{{ broker_label }}</span></div>
+
+                {% if status == 'Inquiries' %}
+                  <table class="table table-bordered table-inquiries">
+                    <thead class="table-info"><tr><th>Usuario</th><th>Correo electr&oacute;nico</th><th>M&oacute;vil</th><th>Unidad</th><th>Plan</th><th>Pre-KYC</th><th>Acciones</th></tr></thead>
+                    <tbody>
+                      {% for u in users %}
+                        {% for a in u.assets %}
+                        <tr>
+                          <td>
+                            <a class="user-overview-link" data-user-id="{{ u.id }}" data-bs-toggle="modal" data-bs-target="#userOverviewModal">
+                              {{ u.name }} {{ u.last_name }}
+                            </a>
+                          </td>
+                          <td>{{ u.email }}</td>
+                          <td>{{ u.mobile }}</td>
+                          <td>
+                            <!-- ADD data-user so tiny modal can access partner_ids -->
+                            <a href="#" class="unit-link text-decoration-underline" data-bs-toggle="modal" data-bs-target="#assetInfoModal" data-user='{{ u|tojson|safe }}' data-asset='{{ a|tojson|safe }}'>
+                              {{ a.unit_number }}
+                            </a>
+                          </td>
+                          <td class="text-success fw-bold">Completo</td>
+                          <td class="{{ 'text-success' if a.pre_kyc_status == 'Complete' else 'text-warning' }}">{{ a.pre_kyc_status or 'Pendiente' }}</td>
+                          <td>
+                            <button class="btn btn-extrude btn-sm text-white"
+                                    data-bs-toggle="modal" data-bs-target="#userModal"
+                                    data-user='{{ u|tojson|safe }}' data-asset='{{ a|tojson|safe }}'>Ver</button>
+                            {% if viewer_type == 'Admin' and session['user_permissions'].get('Delete Users', 'NO') == 'YES' %}
+                              <button class="btn btn-danger btn-sm" onclick="deleteAsset({{ a.id }})">Eliminar</button>
+                            {% endif %}
+                          </td>
+                        </tr>
+                        {% endfor %}
+                      {% endfor %}
+                    </tbody>
+                  </table>
+
+                {% else %}
+                  {# =========================
+                     GROUPED TABLES PER AGENT
+                     ========================= #}
+                  {% set separated_rows = [] %}
+                  {% set signed_rows = [] %}
+
+                  {% for u in users %}
+                    {% for a in u.assets %}
+                      {% set is_reserved = a.contract_status is none or a.contract_status == 'Approved' %}
+                      {% if is_reserved %}
+                        {% set _ = separated_rows.append({
+                          'u': u, 'a': a,
+                          'row_cls': 'table-danger' if a.payment_flag == 'Late' else ''
+                        }) %}
+                      {% else %}
+                        {% set _ = signed_rows.append({
+                          'u': u, 'a': a,
+                          'row_cls': 'table-danger' if a.payment_flag == 'Late' else ''
+                        }) %}
+                      {% endif %}
+                    {% endfor %}
+                  {% endfor %}
+
+                  {# -------- SEPARATED / RESERVED TABLE (if any) -------- #}
+                  {% if separated_rows %}
+                    <table class="table table-bordered mb-4">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Usuario</th><th>Correo electr&oacute;nico</th><th>M&oacute;vil</th><th>Unidad</th>
+                          <th>Separaci&oacute;n</th><th>D&iacute;as de gracia</th><th>Fecha</th>
+                          <th>Estado</th><th>KYC</th><th>Oferta</th><th>Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for row in separated_rows %}
+                          {% set u = row.u %}
+                          {% set a = row.a %}
+                          {% set row_cls = row.row_cls %}
+                          <tr class="{{ row_cls }}">
+                            <td>
+                              <a class="user-overview-link" data-user-id="{{ u.id }}" data-bs-toggle="modal" data-bs-target="#userOverviewModal">
+                                {{ u.name }} {{ u.last_name }}
+                              </a>
+                            </td>
+                            <td>{{ u.email }}</td>
+                            <td>{{ u.mobile }}</td>
+                            <td>
+                              <!-- ADD data-user so tiny modal can access partner_ids -->
+                              <a href="#" class="unit-link text-decoration-underline"
+                                 data-bs-toggle="modal" data-bs-target="#assetInfoModal"
+                                 data-user='{{ u|tojson|safe }}'
+                                 data-asset='{{ a|tojson|safe }}'>{{ a.unit_number }}</a>
+                            </td>
+                            <td>US$ {{ "{:,.2f}".format(a.separation_amount or 0) }}</td>
+                            <td>{{ a.separation_grace_days }}</td>
+                            <td>{{ a.separation_date.strftime('%d-%m-%Y') if a.separation_date else '-' }}</td>
+                            <td class="fw-bold {{ 'text-success' if a.separation_status=='Current' else 'text-danger' }}">{{ a.separation_status }}</td>
+                            <td>
+                              {# -------- GROUP KYC LOGIC -------- #}
+                              {% set ps = a.partners_info or [] %}
+                              {% set owner_submitted = (u.kyc_received or u.kyc_url) %}
+                              {% set owner_approved = u.kyc_approved %}
+                              {% set partner_total = ps|length %}
+                              {% set partner_submitted_count = (ps | selectattr('kyc_received') | list | length) %}
+                              {% set partner_approved_count  = (ps | selectattr('kyc_approved') | list | length) %}
+                              {% set all_submitted = owner_submitted and (partner_submitted_count == partner_total) %}
+                              {% set all_approved  = owner_approved and (partner_approved_count == partner_total) %}
+
+                              {% if all_approved %}
+                                <span class="text-success">Completo</span>
+                              {% elif all_submitted %}
+                                {% if viewer_type == 'Admin' and session['user_permissions'].get('Approve KYC', 'NO') == 'YES' %}
+                                  <a href="#" class="btn btn-success btn-sm"
+                                     onclick="approveKycGroup({{ u.id }}, {{ a.id }})"
+                                     title="Aprobar KYC para propietario y co-participes">
+                                     Aprobar&nbsp;KYC&nbsp;(grupo)
+                                  </a>
+                                {% else %}
+                                  <span class="text-warning">Pendiente de revisi&oacute;n</span>
+                                {% endif %}
+                              {% else %}
+                                <span class="text-warning">Pendiente</span>
+                              {% endif %}
+                              {# --------------------------------- #}
+                            </td>
+                            <td>
+                              {% if a.offer_approved %}<span class="text-success">Completa</span>
+                              {% elif a.offer_sent %}<span class="text-warning">Enviada</span>
+                              {% else %}<a href="{{ url_for('payment_plan', asset_id=a.id) }}" class="btn btn-success btn-sm">Oferta</a>{% endif %}
+                            </td>
+                            <td>
+                              <button class="btn btn-extrude btn-sm text-white"
+                                      data-bs-toggle="modal" data-bs-target="#userModal"
+                                      data-user='{{ u|tojson|safe }}' data-asset='{{ a|tojson|safe }}'>Ver</button>
+                              {% if viewer_type == 'Admin' and session['user_permissions'].get('Delete Users', 'NO') == 'YES' %}
+                                <button class="btn btn-danger btn-sm" onclick="deleteAsset({{ a.id }})">Eliminar</button>
+                              {% endif %}
+                            </td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  {% endif %}
+
+                  {# -------- SIGNED / LOAN-ACTIVE TABLE (if any) -------- #}
+                  {% if signed_rows %}
+                    <table class="table table-bordered mb-4">
+                      <thead class="table-success">
+                        <tr>
+                          <th>Usuario</th><th>Correo electr&oacute;nico</th><th>M&oacute;vil</th><th>Unidad</th>
+                          <th>Monto</th><th>Saldo</th><th>Vencimiento</th>
+                          <th>Estado de pago</th><th>Contrato</th><th>KYC</th><th>Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for row in signed_rows %}
+                          {% set u = row.u %}
+                          {% set a = row.a %}
+                          {% set row_cls = row.row_cls %}
+                          <tr class="{{ row_cls }}">
+                            <td>
+                              <a class="user-overview-link" data-user-id="{{ u.id }}" data-bs-toggle="modal" data-bs-target="#userOverviewModal">
+                                {{ u.name }} {{ u.last_name }}
+                              </a>
+                            </td>
+                            <td>{{ u.email }}</td>
+                            <td>{{ u.mobile }}</td>
+                            <td>
+                              <!-- ADD data-user so tiny modal can access partner_ids -->
+                              <a href="#" class="unit-link text-decoration-underline"
+                                 data-bs-toggle="modal" data-bs-target="#assetInfoModal"
+                                 data-user='{{ u|tojson|safe }}'
+                                 data-asset='{{ a|tojson|safe }}'>{{ a.unit_number }}</a>
+                            </td>
+                            <td>US$ {{ "{:,.2f}".format(a.loan_amount or 0) }}</td>
+                            <td>US$ {{ "{:,.2f}".format(a.balance or 0) }}</td>
+                            <td>{{ a.next_due_date.strftime('%d-%m-%Y') if a.next_due_date else '-' }}</td>
+                            <td class="fw-bold {{ 'text-danger' if a.payment_flag=='Late' else 'text-warning' if a.payment_flag=='Open' else 'text-success' }}">{{ a.payment_flag or '-' }}</td>
+                            <td class="fw-bold text-success">Firmado</td>
+                            <td class="{{ 'text-success' if u.kyc_approved else 'text-danger' }}">{{ 'Completo' if u.kyc_approved else 'Pendiente' }}</td>
+                            <td>
+                              <button class="btn btn-extrude btn-sm text-white"
+                                      data-bs-toggle="modal" data-bs-target="#userModal"
+                                      data-user='{{ u|tojson|safe }}' data-asset='{{ a|tojson|safe }}'>Ver</button>
+                              {% if viewer_type == 'Admin' and session['user_permissions'].get('Delete Users', 'NO') == 'YES' %}
+                                <button class="btn btn-danger btn-sm" onclick="deleteAsset({{ a.id }})">Eliminar</button>
+                              {% endif %}
+                            </td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  {% endif %}
+                {% endif %}
+              {% endfor %}
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- CUSTOMER DETAILS MODAL -->
+<div class="modal fade" id="userModal" tabindex="-1" aria-labelledby="userModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Detalles del cliente</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body"><div id="userDetails"></div></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary text-white" id="amortizationBtn" data-bs-toggle="modal" data-bs-target="#amortizationModal">Estado de cuenta</button>
+        <button class="btn btn-warning text-white" id="sendStatementBtn" title="Generar el PDF del estado de cuenta y enviarlo por correo al cliente"><i class="fas fa-paper-plane me-1"></i> Enviar PDF al cliente</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        {% if session['user_permissions'].get('Edit Users', 'NO') == 'YES' and viewer_type != 'Broker' %}
+          <button type="button" class="btn btn-primary" id="editBtn" onclick="toggleEdit()">Editar</button>
+        {% endif %}
+        <button type="button" class="btn btn-success" id="saveBtn" onclick="saveUserDetails()" style="display:none;">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AMORTIZATION MODAL -->
+<div class="modal fade" id="amortizationModal" tabindex="-1" aria-labelledby="amortizationModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Estado de cuenta</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body" id="amortizationTableContainer" style="max-height:600px;overflow-y:auto;"></div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ASSET INFO MODAL -->
+<div class="modal fade" id="assetInfoModal" tabindex="-1" aria-labelledby="assetInfoLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 id="assetInfoLabel" class="modal-title">Informaci&oacute;n del activo</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body" id="assetInfoBody"></div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- USER OVERVIEW (CLICK NAME) -->
+<div class="modal fade" id="userOverviewModal" tabindex="-1" aria-labelledby="userOverviewLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 id="userOverviewLabel" class="modal-title">Resumen del usuario</h5>
+        <span class="badge badge-cap ms-2" id="userOverviewBadge" style="display:none;"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="userOverviewBody">
+        <div class="text-muted">Cargando...</div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+    </div>
+  </div>
+</div>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"/>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+{% raw %}
+<script>
+// =================== ONE-TIME BIND GUARD ===================
+if (!window.__ccBindings) {
+  window.__ccBindings = true;
+
+  /* =================== UTIL =================== */
+  const money = v => `US$ ${(Number(String(v).replace(/[^0-9.\-]/g,''))||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const overdue = d => { const t=new Date();t.setHours(0,0,0,0); const dd=new Date(d);dd.setHours(0,0,0,0); return dd<t; };
+  const formatDMY = s => { if(!s) return ""; const d=new Date(s); return d.toLocaleDateString("en-GB"); };
+
+  // Global exact lookup of user/asset from every "Ver" button
+  window.__assetLookup = new Map();
+
+  // Abort controller for populateUserModal fetches
+  let __populateAbort = null;
+
+  document.addEventListener("DOMContentLoaded", () => {
+    // Build lookup from all "Ver" buttons so we reuse EXACT same payload
+    document.querySelectorAll('button[data-bs-target="#userModal"][data-user][data-asset]').forEach(btn => {
+      try{
+        const u = JSON.parse(btn.getAttribute('data-user')  || '{}');
+        const a = JSON.parse(btn.getAttribute('data-asset') || '{}');
+        if (a && a.id != null) window.__assetLookup.set(String(a.id), {user:u, asset:a});
+      }catch(e){}
+    });
+  });
+
+  /* =================== helpers: fetch full user/asset for fallback =================== */
+  async function ensureFullUser(id, signal){
+    const paths = [`/user_json/${id}`, `/user_core/${id}`, `/api/user/${id}`, `/users/${id}.json`, `/users/${id}`];
+    for(const url of paths){
+      try{
+        const r=await fetch(url,{headers:{'Accept':'application/json'}, signal});
+        if(!r.ok) continue; const ct=(r.headers.get('content-type')||''); if(!ct.includes('json')) continue;
+        const j=await r.json(); if(j&&typeof j==='object') return j;
+      }catch(_){}
+    }
+    return {};
+  }
+  async function fetchAssetById(id, signal){
+    const candidates=[`/asset_json/${id}`, `/api/asset/${id}`, `/assets/${id}.json`, `/assets/${id}`];
+    for(const url of candidates){
+      try{
+        const r=await fetch(url,{headers:{'Accept':'application/json'}, signal});
+        if(!r.ok) continue;
+        const ct=(r.headers.get('content-type')||''); if(!ct.includes('json')) continue;
+        const j=await r.json(); if(j && typeof j==='object') return j;
+      }catch(_){}
+    }
+    return null;
+  }
+
+  /* ========= Co-Participes helpers (READ ONLY) ========= */
+  function getPartnersForAsset(userData, assetId){
+    if(!userData || !userData.partner_ids) return [];
+    const key = String(assetId);
+    try{
+      const map = typeof userData.partner_ids === 'string' ? JSON.parse(userData.partner_ids||'{}') : userData.partner_ids;
+      const entry = map && map[key];
+      const partners = entry && Array.isArray(entry.partners) ? entry.partners : [];
+      return partners.filter(p => p && p.id != null);
+    }catch(_){ return []; }
+  }
+
+  async function fetchPartnersForAsset(userData, assetId, signal){
+    const partners = getPartnersForAsset(userData, assetId);
+    if(!partners.length) return [];
+    const results = await Promise.all(partners.map(async p=>{
+      const u = await ensureFullUser(p.id, signal);
+      return {
+        id: p.id,
+        kyc_status: p.kyc_status || '',
+        name: (u.name || '').trim(),
+        last_name: (u.last_name || '').trim(),
+        email: u.email || u.kyc_correo_electronico || '',
+        mobile: u.mobile || u.kyc_telefono1 || ''
+      };
+    }));
+    return results;
+  }
+
+  function renderCoPartnersCard(partners){
+    if(!partners || !partners.length) return '';
+    const rows = partners.map((p,idx)=>`
+      <tr>
+        <td>${idx+1}</td>
+        <td>${(p.name||'') + ' ' + (p.last_name||'')}</td>
+        <td>${p.email || '-'}</td>
+        <td>${p.mobile || '-'}</td>
+        <td>${(p.kyc_status||'-').toString()}</td>
+      </tr>
+    `).join('');
+    return `
+      <div class="kyc-section">
+        <h5>Co-Participes</h5>
+        <table class="table table-bordered table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>#</th><th>Nombre</th><th>Correo</th><th>Movil</th><th>KYC</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  /* ========== FULL: populate user modal (ABORTABLE) ========== */
+  async function populateUserModal(userData, assetData){
+    // Abort previous population (if any)
+    if (__populateAbort) { try { __populateAbort.abort(); } catch(_) {} }
+    const ctl = new AbortController();
+    __populateAbort = ctl;
+    const signal = ctl.signal;
+
+    const amortizationBtn = document.getElementById("amortizationBtn");
+    amortizationBtn.dataset.assetId = assetData.id;
+
+    const personalInfo = [
+      {label:"ID de activo", value: assetData.id},
+      {label:"ID del propietario", value: userData.id},
+      {label:"Nombre", value: `${userData.name||''} ${userData.last_name||''}`.trim()},
+      {label:"Correo electronico", value: userData.email||'-'},
+      {label:"Movil", value: userData.mobile||'-'}
+    ];
+
+    if (!assetData.contract_status || assetData.contract_status === "Approved"){
+      personalInfo.push(
+        {label:"Numero de unidad", value: assetData.unit_number || '-'},
+        {label:"Monto de separacion", value: `$${Number(assetData.separation_amount||0).toFixed(2)}`},
+        {label:"Dias de gracia", value: assetData.separation_grace_days || 0},
+        {label:"Fecha de separacion", value: assetData.separation_date || '-'}
+      );
+    }else{
+      personalInfo.push(
+        {label:"Monto del prestamo", value: money(assetData.loan_amount)},
+        {label:"Saldo", value: money(assetData.balance)},
+        {label:"Proximo vencimiento", value: assetData.next_due_date ? new Date(assetData.next_due_date).toLocaleDateString("en-GB") : "-"},
+        {label:"Interes", value: `${assetData.interest_rate||0}%`}
+      );
+    }
+
+    (function(){
+      const raw = (assetData.pre_kyc_status || "").toString().toLowerCase().trim();
+      let pre = '<span class="text-warning">Pendiente</span>';
+      if (raw==='complete') pre = '<span class="text-success">Completo</span>';
+      else if (raw==='sent' || raw==='pre kyc sent' || raw==='pre_kyc_sent') pre = '<span class="text-info">Enviado</span>';
+      personalInfo.push({label:"Pre-KYC", value: pre});
+    })();
+
+    personalInfo.push(
+      {label:"Inicial", value:`$${Number(assetData.initial_amount||0).toFixed(2)} (incluye $${Number(assetData.separation_amount||0).toFixed(2)} de separacion)`},
+      {label:"Estado KYC",
+       value: (userData.kyc_approved) ? '<span class="text-success">Completo</span>' :
+              (userData.kyc_received ? '<span class="text-warning">Pendiente de revision</span>' : '<span class="text-danger">Pendiente</span>')},
+      {label:"Estado de oferta", value: assetData.offer_approved ? '<span class="text-success">Aprobada</span>' : '<span class="text-danger">Pendiente</span>'}
+    );
+
+    const chunk = (arr,n)=>arr.reduce((a,c,i)=>(i%n?a[a.length-1].push(c):a.push([c]),a),[]);
+    const rowBlock = items => `<div class="row">${items.map(f=>`<div class="col-md-4 mb-2"><strong>${f.label}:</strong> ${f.value??'-'}</div>`).join('')}</div>`;
+
+    let personalHTML = '<div class="kyc-main-info"><h5>Informacion personal</h5>';
+    chunk(personalInfo,3).forEach(r=> personalHTML += rowBlock(r));
+    personalHTML += '</div>';
+
+    // Spouse
+    const spouseContainerId = "spouseSection";
+    function normalizeSpouse(src){
+      if (!src || typeof src !== 'object') return null;
+      const name      = src.name || src.first_name || src.nombre || "";
+      const last_name = src.last_name || src.surname || src.apellidos || "";
+      const email     = src.email || src.mail || src.correo || src.kyc_correo_electronico || "";
+      const mobile    = src.mobile || src.phone || src.telefono || src.kyc_telefono1 || "";
+      const id_number = src.id_number || src.kyc_rnc_cedula || src.cedula || src.documento || "";
+      const address   = src.address || [src.kyc_calle, src.kyc_numero, src.kyc_edificio, src.kyc_sector].filter(Boolean).join(' ');
+      const city      = src.city || src.kyc_ciudad || "";
+      const country   = src.country || src.kyc_pais || "";
+      return { name, last_name, email, mobile, id_number, address, city, country };
+    }
+    function renderSpouseCard(sp){
+      if(!sp) return '';
+      const fields = [
+        {label:'Nombre',        value: `${sp.name||''} ${sp.last_name||''}`.trim() || '-'},
+        {label:'Correo electronico', value: sp.email || '-'},
+        {label:'Movil',         value: sp.mobile || '-'},
+        {label:'ID / Cedula',   value: sp.id_number || '-'},
+        {label:'Direccion',     value: sp.address || '-'},
+        {label:'Ciudad',        value: sp.city || '-'},
+        {label:'Pais',          value: sp.country || '-'}
+      ];
+      let html = '<div class="kyc-section"><h5>Esposo(a) / Conyuge</h5>';
+      chunk(fields,3).forEach(r=>{ html += rowBlock(r); });
+      html += '</div>';
+      return html;
+    }
+
+    let bodyHTML = `<div class="container-fluid">${personalHTML}<div id="${spouseContainerId}"></div>`;
+
+    // Co-Participes (server-prefetched or fallback)
+    {
+      const partners = Array.isArray(assetData.partners_info) ? assetData.partners_info : [];
+      if (partners.length) {
+        bodyHTML += renderCoPartnersCard(partners);
+      } else {
+        try{
+          const p = await fetchPartnersForAsset(userData, assetData.id, signal);
+          if (signal.aborted) return;
+          if (p && p.length) bodyHTML += renderCoPartnersCard(p);
+        }catch(_){}
+      }
+    }
+
+    // KYC sections (unchanged)
+    const kycSectionGroups = {
+      "Informacion general": ["kyc_lugar_constitucion_pais_ciudadania","kyc_cantidad_empleados","kyc_tiempo_operacion","kyc_rnc_cedula","kyc_registro_mercantil","kyc_fecha_constitucion_nacimiento","kyc_razon_social_nombre_completo","kyc_nombre_comercial"],
+      "Direccion": ["kyc_calle","kyc_numero","kyc_edificio","kyc_sector","kyc_ciudad","kyc_provincia","kyc_pais"],
+      "Informacion economica": ["kyc_descripcion_negocio","kyc_actividad_economica_trabajo","kyc_sector_economico_posicion","kyc_ventas_ingresos_salario","kyc_capital_pagado_otros_ingresos","kyc_total_activo","kyc_total_pasivo","kyc_productos_servicios_venden","kyc_porcentaje_efectivo"],
+      "Informacion de contacto": ["kyc_telefono1","kyc_extension","kyc_correo_electronico","kyc_pagina_web"],
+      "Referencias y clientes": ["kyc_proveedores_referencias","kyc_principales_clientes"],
+      "Referencias comerciales": ["kyc_referencias_comerciales"],
+      "Beneficiario final": ["kyc_beneficiario_final"],
+      "Declaraciones": ["kyc_declaraciones"],
+      "Referencias bancarias": ["kyc_referencias_bancarias"]
+    };
+    const kycLabels = {
+      kyc_lugar_constitucion_pais_ciudadania: "Pais de constitucion / Ciudadania",
+      kyc_cantidad_empleados: "Numero de empleados",
+      kyc_tiempo_operacion: "Tiempo de operacion",
+      kyc_rnc_cedula: "RNC / Cedula",
+      kyc_registro_mercantil: "Registro mercantil",
+      kyc_fecha_constitucion_nacimiento: "Fecha constitucion / nacimiento",
+      kyc_razon_social_nombre_completo: "Razon social / Nombre completo",
+      kyc_nombre_comercial: "Nombre comercial",
+      kyc_calle: "Calle", kyc_numero: "Numero", kyc_edificio: "Edificio", kyc_sector: "Sector",
+      kyc_ciudad: "Ciudad", kyc_provincia: "Provincia", kyc_pais: "Pais",
+      kyc_descripcion_negocio: "Descripcion del negocio",
+      kyc_actividad_economica_trabajo: "Actividad economica / Trabajo",
+      kyc_sector_economico_posicion: "Sector economico / Posicion",
+      kyc_ventas_ingresos_salario: "Ventas / Ingresos / Salario",
+      kyc_capital_pagado_otros_ingresos: "Capital pagado / Otros ingresos",
+      kyc_total_activo: "Total activo", kyc_total_pasivo: "Total pasivo",
+      kyc_productos_servicios_venden: "Productos / Servicios que ofrece",
+      kyc_porcentaje_efectivo: "Porcentaje en efectivo",
+      kyc_telefono1: "Telefono", kyc_extension: "Extension", kyc_correo_electronico: "Correo electronico", kyc_pagina_web: "Sitio web",
+      kyc_proveedores_referencias: "Proveedores / Referencias", kyc_principales_clientes: "Principales clientes",
+      kyc_referencias_comerciales: "Referencias comerciales",
+      kyc_beneficiario_final: "Beneficiario final", kyc_declaraciones: "Declaraciones",
+      kyc_referencias_bancarias: "Referencias bancarias"
+    };
+    const renderCard = (obj,title)=>{
+      let html = '<div class="kyc-json-card mb-3">';
+      if(title) html+=`<h6>${title}</h6>`;
+      const fields = Object.entries(obj).map(([k,v])=>({label:k.replace(/_/g," "),value:v||"-"}));
+      const chunkArray = (arr,n)=>arr.reduce((acc,c,i)=>(i%n?acc[acc.length-1].push(c):acc.push([c]),acc),[]);
+      html += chunkArray(fields,3).map(r=>`<div class="row">${
+        r.map(f=>`<div class="col-md-4 mb-2"><strong>${f.label}:</strong> ${f.value}</div>`).join('')
+      }</div>`).join('');
+      return html+'</div>';
+    };
+
+    let kycHTML = "";
+    for(const section in kycSectionGroups){
+      let secHas=false, sec=`<div class="kyc-section"><h5>${section}</h5>`;
+      kycSectionGroups[section].forEach(key=>{
+        const val=userData[key];
+        if(val!==undefined && val!==null && val!==""){
+          secHas=true;
+          const label = kycLabels[key]||key;
+          if(Array.isArray(val)){
+            val.forEach((entry,idx)=>{
+              if(typeof entry==="object") sec+=renderCard(entry,`${label} - Registro ${idx+1}`);
+              else sec+=`<div class="kyc-json-card mb-3"><h6>${label} - Registro ${idx+1}</h6>${entry}</div>`;
+            });
+          }else if(typeof val==="object"){
+            sec+=renderCard(val,label);
+          }else{
+            sec+=`<div class="row mb-2"><div class="col-md-4"><strong>${label}:</strong> ${val}</div></div>`;
+          }
+        }
+      });
+      sec+='</div>';
+      if(secHas) kycHTML+=sec;
+    }
+    if(kycHTML) kycHTML = `<div class="kyc-scrollable">${kycHTML}</div>`;
+
+    // Documents
+    const icon = cls => `<i class="fas ${cls} document-icon"></i>`;
+    const hasInterCed = userData.copy_of_id && userData.copy_of_id.cedula_intermediario;
+    let docs = '<div class="kyc-section"><h5>Documentos</h5><table class="table table-bordered"><thead><tr>';
+    docs += '<th>Formulario KYC firmado</th><th>Documento de identidad</th>'; if(hasInterCed) docs += '<th>Cedula del intermediario</th>'; docs += '<th>Contrato</th></tr></thead><tbody><tr>';
+    docs += '<td>' + (userData.kyc_url ? `<a href="${userData.kyc_url}" target="_blank">${icon('fa-file-signature')}</a>` : '<span style="color:orange;font-weight:bold">Pendiente</span>') + '</td>';
+    docs += '<td>' + (userData.copy_of_id && userData.copy_of_id.mi_cedula ? `<a href="${userData.copy_of_id.mi_cedula}" target="_blank">${icon('fa-file-pdf')}</a>` : '<span style="color:orange;font-weight:bold">Pendiente</span>') + '</td>';
+    if(hasInterCed){
+      docs += '<td>' + (userData.copy_of_id.cedula_intermediario ? `<a href="${userData.copy_of_id.cedula_intermediario}" target="_blank">${icon('fa-file-pdf')}</a>` : '<span style="color:orange;font-weight:bold">Pendiente</span>') + '</td>';
+    }
+    docs += '<td>' + (assetData.contract_url ? `<a href="${assetData.contract_url}" target="_blank">${icon('fa-file-contract')}</a>` : '<span style="color:orange;font-weight:bold">Pendiente</span>') + '</td>';
+    docs += '</tr></tbody></table></div>';
+
+    document.getElementById("userDetails").innerHTML = `${bodyHTML}${kycHTML||""}${docs}</div>`;
+
+    // Spouse (simple)
+    const spouseTarget = document.getElementById(spouseContainerId);
+    const embeddedSpouse = (()=> (userData.spouse || userData.conyugue) ? (userData.spouse || userData.conyugue) : null)();
+    if (spouseTarget){
+      if (embeddedSpouse){
+        spouseTarget.outerHTML = renderSpouseCard(normalizeSpouse(embeddedSpouse));
+      } else if (userData.conyugue_id){
+        spouseTarget.innerHTML = `
+          <div class="kyc-section">
+            <h5>Esposo(a) / Conyuge</h5>
+            <div class="text-muted">Cargando detalles del conyuge (ID: ${userData.conyugue_id})...</div>
+          </div>`;
+        const sp = await ensureFullUser(userData.conyugue_id, signal);
+        if (signal.aborted) return;
+        spouseTarget.outerHTML = renderSpouseCard(normalizeSpouse(sp)) || `
+          <div class="kyc-section">
+            <h5>Esposo(a) / Conyuge</h5>
+            <div class="row">
+              <div class="col-md-4 mb-2"><strong>ID:</strong> ${userData.conyugue_id}</div>
+              <div class="col-md-8 mb-2 text-muted">No hay mas detalles disponibles.</div>
+            </div>
+          </div>`;
+      } else {
+        spouseTarget.remove();
+      }
+    }
+  }
+
+  /* =================== MAIN user modal population on native View buttons =================== */
+  const userModal = document.getElementById("userModal");
+
+  // Modal open debounce (prevents double-open)
+  let __openLock = false;
+  userModal.addEventListener("show.bs.modal", evt => {
+    if (__openLock) { evt.preventDefault(); return; }
+    __openLock = true;
+    setTimeout(()=>{ __openLock = false; }, 300);
+
+    // Populate using the triggering button payload
+    const trg = evt.relatedTarget;
+    const userData  = JSON.parse(trg.getAttribute("data-user")  || "{}");
+    const assetData = JSON.parse(trg.getAttribute("data-asset") || "{}");
+    populateUserModal(userData, assetData);
+  });
+
+  // SOA Loading (bind once)
+  const amortizationBtn = document.getElementById("amortizationBtn");
+  if (!amortizationBtn.dataset.bound) {
+    amortizationBtn.dataset.bound = "1";
+    amortizationBtn.addEventListener("click",function(){
+      const aid=this.dataset.assetId; if(!aid) return;
+      fetch(`/get_amortization_asset/${aid}`)
+        .then(r=>r.json())
+        .then(data=>buildSOATable(data,aid))
+        .catch(console.error);
+    });
+  }
+
+  function buildSOATable(data, assetId){
+    const wrap=document.getElementById("amortizationTableContainer"); if(!wrap) return;
+    let baseTotal=0,lateTotal=0,rows="";
+    data.forEach((p,idx)=>{
+      const fees=p.late_fee_days||[],feeSum=fees.reduce((s,f)=>s+(+f.fee||0),0);
+      const cap=+p.due_payment_capital||0,intg=+p.due_payment_interest||0,base=cap+intg,payAmt=base+feeSum;
+      const appliedNum=+String(p.applied||"0").replace(/,/g,"");
+      if(p.status!=="Paid"){baseTotal+=base;lateTotal+=feeSum}
+      const statusHTML = p.status==="Paid" ? '<span class="fw-bold text-success">Pagado</span>' :
+                         p.status==="Partial" ? '<span class="fw-bold text-warning">Parcial</span>' :
+                         overdue(p.due_payment_date) ? '<span class="fw-bold text-danger">Atrasado</span>' : '<span class="fw-bold text-warning">Abierto</span>';
+      rows += `<tr class="main-row ${fees.length?"clickable":""}" data-idx="${idx+1}" onclick="toggleLateFees(${idx+1})">
+        <td>${p.payment_number}</td><td>${p.due_payment_date}</td><td>${money(cap)}</td><td>${money(intg)}</td>
+        <td>${money(feeSum)}</td><td>${money(payAmt)}</td><td>${statusHTML}</td><td>${money(appliedNum)}</td>
+        <td>${p.paid_on_date?formatDMY(p.paid_on_date):""}</td><td>${p.status==="Paid"?(p.payment_method||""):""}</td></tr>`;
+      if(fees.length){
+        const g=idx+1;
+        rows += `<tr class="late-fee-row fee-group-${g}"><td></td><td colspan="8"><span>Moras de esta cuota</span></td></tr>`;
+        fees.forEach(f=>{
+          const feeVal=+f.fee||0, strike=f.exempto==="yes"?"text-decoration:line-through;":"";
+          rows += `<tr class="late-fee-row fee-group-${g}"><td></td><td style="padding-left:2rem;${strike}">Mora ${f.date}</td><td colspan="2"></td><td>${money(feeVal)}</td><td></td><td>Comisiones por mora</td><td colspan="2"></td></tr>`;
+        });
+      }
+    });
+    rows += `<tr class="table-danger fw-bold"><td colspan="4" class="text-end">Pagos base acumulados</td><td colspan="6">${money(baseTotal)}</td></tr>
+             <tr class="table-danger fw-bold"><td colspan="4" class="text-end">Moras acumuladas</td><td colspan="6">${money(lateTotal)}</td></tr>
+             <tr class="table-danger fw-bold"><td colspan="4" class="text-end">Total general adeudado</td><td colspan="6">${money(baseTotal+lateTotal)}</td></tr>`;
+    wrap.innerHTML = `<table class="table table-bordered"><thead class="table-dark">
+      <tr><th>Nordm</th><th>Fecha de vencimiento</th><th>Capital</th><th>Interes</th><th>Moras</th><th>Pago</th><th>Estado</th><th>Pagado</th><th>Fecha de pago</th><th>Metodo</th></tr>
+    </thead><tbody>${rows}</tbody></table>`;
+  }
+  window.toggleLateFees = function(idx){
+    document.querySelectorAll(`.fee-group-${idx}`).forEach(r=>{
+      r.style.display = (r.style.display==="none"||!r.style.display)?"table-row":"none";
+    });
+  };
+
+  /* Delete asset (unchanged) */
+  window.deleteAsset = function(assetId){
+    if(!assetId) return alert("Falta el ID del activo");
+    if(!confirm("Esto DESVINCULARA el activo Y ELIMINARA TODOS sus registros de pago.\n\nEsta accion no se puede deshacer.\n\nDesea continuar?")) return;
+    if(!confirm("SEGUNDA CONFIRMACION \n\nEl activo y TODOS los pagos relacionados se eliminaran permanentemente.\nEsta ABSOLUTAMENTE seguro(a)?")) return;
+    if(!confirm("ADVERTENCIA FINAL \n\nEsta operacion es IRREVERSIBLE.\nEscriba OK para eliminar todo.")) return;
+    fetch(`/delete_asset/${assetId}`,{method:"DELETE"})
+      .then(async r=>{ if(r.ok){alert("Activo y sus pagos eliminados correctamente."); location.reload();} else {const j=await r.json().catch(()=>({})); throw new Error(j.error||r.statusText||"Solicitud fallida");}})
+      .catch(e=>alert(`Fallo al eliminar: ${e.message}`));
+  };
+
+  /* Tiny asset info modal + Co-Participes (display only) */
+  if (!window.__ccDocDelegates) {
+    window.__ccDocDelegates = true;
+
+    document.addEventListener("click", ev=>{
+      const link = ev.target.closest(".unit-link"); if(!link) return;
+      const a = JSON.parse(link.dataset.asset || "{}");
+      const u = JSON.parse(link.dataset.user || "{}");
+      const yesNo = v => v ? "Si" : "No";
+      const esc = s => String(s??"").replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+      const baseHTML = `
+        <div class="container">
+          <div class="row mb-2"><div class="col"><strong>ID de activo:</strong> ${a.id}</div></div>
+          <div class="row mb-2"><div class="col"><strong>Manzana:</strong> ${esc(a.sub_category||"-")}</div></div>
+          <div class="row mb-2"><div class="col"><strong>Calle / Lote:</strong> ${esc(a.sub_sub_category||"-")} ${esc(a.address||"")}</div></div>
+          <div class="row mb-2"><div class="col"><strong>M^2:</strong> ${a.area ?? "-"}</div></div>
+          <div class="row mb-2"><div class="col"><strong>Precio por metro:</strong> ${money(a.price_per_meter||0)}</div></div>
+          <div class="row mb-2"><div class="col"><strong>Tasa de interes:</strong> ${a.interest_rate ?? "-"}%</div></div>
+          <div class="row"><div class="col"><strong>Oferta sin interes:</strong> ${yesNo(a.interest_free_offer)}</div></div>
+        </div>`;
+
+      const bodyEl = document.getElementById("assetInfoBody");
+      bodyEl.innerHTML = baseHTML;
+
+      (async ()=>{
+        try{
+          // optional signal reuse not needed here
+          const partners = await fetchPartnersForAsset(u, a.id);
+          if (partners && partners.length){
+            bodyEl.innerHTML += renderCoPartnersCard(partners);
+          }
+        }catch(e){ console.warn("Co-participes (tiny modal) load failed", e); }
+      })();
+    });
+
+    // USER OVERVIEW open and merge-through to User Modal
+    document.addEventListener("click", ev=>{
+      const a=ev.target.closest(".user-overview-link"); if(!a) return;
+      const uid=a.getAttribute("data-user-id");
+      const body=document.getElementById("userOverviewBody");
+      body.innerHTML='<div class="text-muted">Cargando...</div>';
+
+      fetch(`/user_overview/${uid}`)
+        .then(r=>r.json())
+        .then(data=>renderUserOverview(data))
+        .catch(e=>{ console.error(e); body.innerHTML='<div class="text-danger">No se pudo cargar el resumen del usuario.</div>'; });
+    });
+  }
+
+  function renderUserOverview(data){
+    const body=document.getElementById("userOverviewBody");
+    if(!data||data.error){ body.innerHTML='<div class="text-danger">No hay datos disponibles.</div>'; return; }
+
+    window.__overview_user = data.user || {};
+    const u=data.user||{}, s=data.spouse||null, A=data.assets||{inquired:[],separated:[],purchased:[]};
+
+    const badge=document.getElementById("userOverviewBadge");
+    const totalAssets=(A.inquired?.length||0)+(A.separated?.length||0)+(A.purchased?.length||0);
+    if(badge){ badge.style.display='inline-block'; badge.textContent = `${totalAssets} activo${totalAssets===1?'':'s'}`; }
+
+    const userBlock = `
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="section-title">Usuario</div>
+          <div class="kv-row"><span class="k">ID</span><span class="v">${u.id ?? '-'}</span></div>
+          <div class="kv-row"><span class="k">Nombre</span><span class="v">${(u.name||'') + ' ' + (u.last_name||'')}</span></div>
+          <div class="kv-row"><span class="k">Numero de identificacion</span><span class="v">${u.id_number || '-'}</span></div>
+          <div class="kv-row"><span class="k">Correo electronico</span><span class="v">${u.email || '-'}</span></div>
+          <div class="kv-row"><span class="k">Movil</span><span class="v">${u.mobile || '-'}</span></div>
+        </div>
+      </div>`;
+
+    const spouseBlock = s ? `
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="section-title">Esposo(a) / Conyuge</div>
+          <div class="kv-row"><span class="k">ID</span><span class="v">${s.id ?? '-'}</span></div>
+          <div class="kv-row"><span class="k">Nombre</span><span class="v">${(s.name||'') + ' ' + (s.last_name||'')}</span></div>
+          <div class="kv-row"><span class="k">Numero de identificacion</span><span class="v">${s.id_number || '-'}</span></div>
+          <div class="kv-row"><span class="k">Movil</span><span class="v">${s.mobile || '-'}</span></div>
+        </div>
+      </div>` : "";
+
+    const tbl = (title, arr) => {
+      if(!arr || !arr.length) return "";
+      const rows = arr.map(x => {
+        const raw = encodeURIComponent(JSON.stringify(x || {}));
+        return `
+          <tr class="asset-line" data-asset-id="${x.id}" data-user-id="${u.id||''}" data-asset-raw="${raw}">
+            <td>${x.id}</td>
+            <td>${x.sub_category || '-'}</td>
+            <td>${x.sub_sub_category || '-'}</td>
+            <td>${x.address || '-'}</td>
+          </tr>`;
+      }).join("");
+      return `
+        <div class="card mb-3">
+          <div class="card-body">
+            <div class="section-title">${title}</div>
+            <table class="table table-bordered table-sm table-assets mb-0">
+              <thead class="table-light">
+                <tr><th>ID</th><th>Manzana</th><th>Calle</th><th>Numero</th></tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>`;
+    };
+
+    body.innerHTML = `${userBlock}${spouseBlock}${tbl('Interesados',A.inquired)}${tbl('Reservados',A.separated)}${tbl('Comprado (Firmado)',A.purchased)}`;
+
+    body.querySelectorAll(".asset-line").forEach(tr=>{
+      tr.addEventListener("click", async ()=>{
+        const assetId = String(tr.getAttribute("data-asset-id"));
+        const userId  = tr.getAttribute("data-user-id");
+        const rawAttr = tr.getAttribute("data-asset-raw");
+        const assetFromRow = rawAttr ? JSON.parse(decodeURIComponent(rawAttr)) : {};
+
+        let pair = window.__assetLookup.get(assetId);
+
+        if (!pair) {
+          const ctl = new AbortController();
+          const [uFull, aFull] = await Promise.all([
+            ensureFullUser(userId || (window.__overview_user && window.__overview_user.id), ctl.signal),
+            fetchAssetById(assetId, ctl.signal)
+          ]);
+          const mergedAsset = Object.assign({}, assetFromRow || {}, aFull || {});
+          pair = { user: uFull || window.__overview_user || {}, asset: mergedAsset };
+        }
+
+        const overInst = bootstrap.Modal.getInstance(document.getElementById('userOverviewModal'));
+        if (overInst) overInst.hide();
+        await new Promise(r=>setTimeout(r,250));
+
+        const proxy = document.createElement('button');
+        proxy.type = 'button';
+        proxy.dataset.bsToggle = 'modal';
+        proxy.dataset.bsTarget = '#userModal';
+        proxy.setAttribute('data-user', JSON.stringify(pair.user||{}));
+        proxy.setAttribute('data-asset', JSON.stringify(pair.asset||{}));
+        document.body.appendChild(proxy);
+        proxy.click();
+        setTimeout(()=>proxy.remove(),0);
+      });
+    });
+  }
+
+  function approveKyc(uid,aid){
+    if(confirm("Aprobar este KYC?")){
+      fetch(`/approve_kyc/${uid}/${aid}`,{method:"POST"})
+        .then(r=>r.ok?location.reload():alert("Error al aprobar KYC"))
+        .catch(e=>{console.error(e);alert("No se pudo aprobar el KYC");});
+    }
+  }
+  window.approveKyc = approveKyc;
+
+  // Backdrop cleanup & stacking
+  document.getElementById("userModal").addEventListener("hidden.bs.modal",()=>{ document.querySelectorAll(".modal-backdrop").forEach(b=>b.remove()); });
+  document.getElementById("amortizationModal").addEventListener("hidden.bs.modal",()=> new bootstrap.Modal(document.getElementById("userModal")).show());
+
+  // Small helper CSS injection (once)
+  if (!window.__ccCssInjected) {
+    window.__ccCssInjected = true;
+    const st=document.createElement("style");
+    st.textContent=`.late-fee-row{display:none;background:#ffe6e6;font-style:italic;} tr.main-row.clickable{cursor:pointer;}`;
+    document.head.appendChild(st);
+  }
+
+  /* Email SOA */
+  const sendStmtBtn=document.getElementById("sendStatementBtn");
+  let currentAsset=null,currentOwner=null;
+  userModal.addEventListener("show.bs.modal", ev=>{
+    const usr=JSON.parse(ev.relatedTarget?.dataset.user||"{}");
+    const asst=JSON.parse(ev.relatedTarget?.dataset.asset||"{}");
+    currentAsset=asst.id||null; currentOwner=usr.id||null;
+  });
+  if (!sendStmtBtn.dataset.bound) {
+    sendStmtBtn.dataset.bound = "1";
+    sendStmtBtn.addEventListener("click", async()=>{
+      if(!currentAsset||!currentOwner) return alert("Falta el ID del activo o del propietario; no se puede enviar el PDF.");
+      sendStmtBtn.disabled=true; sendStmtBtn.innerHTML='<span class="spinner-border spinner-border-sm"></span> Enviando';
+      try{
+        const r=await fetch(`/email_statement/${currentAsset}`,{method:"POST"});
+        const dat=await r.json().catch(()=>({}));
+        if(r.ok&&dat.success) alert("PDF del estado generado y enviado por correo al cliente.");
+        else throw new Error(dat.error||"Solicitud fallida");
+      }catch(e){ console.error(e); alert("No se pudo enviar el PDF; intentelo de nuevo."); }
+      finally{ sendStmtBtn.disabled=false; sendStmtBtn.innerHTML='<i class="fas fa-paper-plane me-1"></i> Enviar PDF al cliente'; }
+    });
+  }
+}
+
+function approveKycGroup(ownerId, assetId){
+  if(!ownerId || !assetId) return;
+  if(!confirm("Aprobar el KYC para el propietario y todos los co-participes?")) return;
+  fetch(`/approve_kyc_group/${ownerId}/${assetId}`, { method: "POST" })
+    .then(r => {
+      if (r.redirected) { window.location = r.url; return; }
+      if (!r.ok) throw new Error("Solicitud fallida");
+      return r.text();
+    })
+    .then(() => window.location.reload())
+    .catch(e => alert("No se pudo aprobar el KYC grupal: " + e.message));
+}
+window.approveKycGroup = approveKycGroup;
+
+</script>
+{% endraw %}
+
+{% endblock %}

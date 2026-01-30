@@ -1,0 +1,496 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Bootstrap CSS -->
+<link 
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" 
+    rel="stylesheet"
+/>
+
+<!-- Bootstrap JS -->
+<script 
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js">
+</script>
+<style>
+/* General modal styles */
+.modal-content {
+    border: none;
+    border-radius: 8px;
+}
+
+/* Modal header - darker top bar with logo */
+.modal-header {
+    background: #343a40;  /* Darker background */
+    border-bottom: 2px solid #ccc;
+    padding: 15px;
+    color: #fff;
+}
+
+.modal-header .modal-title {
+    display: flex;
+    align-items: center;
+}
+
+.modal-header img {
+    max-height: 50px;
+}
+
+/* Card styles */
+.card {
+    margin-bottom: 20px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    border-radius: 8px;
+    background: linear-gradient(to bottom, #f0f0f0, #dcdcdc);
+}
+
+/* Title styles */
+.card-body h5 {
+    font-weight: bold;
+    color: #333;
+    font-size: 18px;
+    border-bottom: 2px solid #007bff;
+    padding-bottom: 10px;
+}
+
+/* Section icon and titles */
+.card-body i {
+    margin-right: 10px;
+    color: #007bff;
+}
+
+/* Modal footer styling */
+.modal-footer {
+    border-top: 2px solid #ccc;
+    padding-top: 20px;
+}
+
+/* Button styles */
+.btn-primary {
+    background-color: #007bff;
+    border: none;
+}
+
+</style>
+
+<div class="container mt-5">
+  <h2>Payment Plan Form</h2>
+  <form id="paymentPlanForm" method="POST" action="/payment_plan">
+      <input type="hidden" name="asset_id" id="assetIdHidden">
+<!-- User Selection Dropdown -->
+<div class="mb-3">
+  <label for="userSelect" class="form-label">Select User</label>
+  <select class="form-select" id="userSelect" name="user_id" required>
+    <option value="">-- Choose a User --</option>
+    {% for user in users %}
+      <option value="{{ user.id }}" {% if user.id == selected_user.id %}selected{% endif %}>
+        {{ user.name }} {{ user.last_name }} | {{ user.id }}
+      </option>
+    {% endfor %}
+  </select>
+</div>
+
+
+    <!-- Asset Details Section -->
+    <div id="assetDetails" style="display:none;">
+      <h4>Asset Details</h4>
+      <div id="assetInfo"></div>
+
+      <!-- Interest Option -->
+      <div id="interestOptions" class="mb-3">
+        <label for="interestType" class="form-label">Interest Option</label>
+        <select class="form-select" id="interestType" name="interest_type" required>
+          <option value="interest_free">Interest Free</option>
+          <option value="interest">Interest</option>
+        </select>
+      </div>
+      
+      <!-- Interest-Free Fields -->
+      <div id="interestFreeFields" style="display:none;">
+        <!-- Offer Months -->
+        <div class="mb-3">
+          <label for="offerMonths" class="form-label">Offer Months</label>
+          <input type="number" class="form-control" id="offerMonths" 
+                 name="offer_months" min="1">
+        </div>
+        
+        <!-- Initial Payment Field -->
+        <div class="mb-3">
+          <label for="initialPayment" class="form-label">Initial Payment</label>
+          <input type="number" class="form-control" id="initialPayment" 
+                 name="initial_payment" min="0" placeholder="Enter initial payment">
+        </div>
+        
+        <!-- Loan Amount (Remaining Loan) -->
+        <div class="mb-3">
+          <label for="remainingLoan" class="form-label">Loan Amount</label>
+          <p id="remainingLoan"></p>
+        </div>
+        
+        <!-- Monthly Payment Calculation -->
+        <div class="mb-3">
+          <label for="monthlyPayment" class="form-label">Monthly Payment</label>
+          <p id="monthlyPayment"></p>
+        </div>
+      </div>
+      
+      <!-- Interest Fields -->
+      <div id="interestFieldsDiv" style="display:none;">
+          <div class="mb-3">
+              <label for="interestRate" class="form-label">Interest Rate</label>
+              <input type="text" class="form-control" id="interestRate" disabled>
+          </div>
+      
+          <div class="mb-3">
+              <label for="numberOfMonths" class="form-label">Number of Months</label>
+              <input type="number" class="form-control" id="numberOfMonths" 
+                     name="number_of_months" min="1">
+          </div>
+      
+          <div class="mb-3">
+              <label for="initialPaymentInterest" class="form-label">
+                Initial Payment (Interest)
+              </label>
+              <input type="number" class="form-control" id="initialPaymentInterest" 
+                     name="initial_payment_interest" min="0" placeholder="Enter initial payment">
+          </div>
+      
+          <div class="mb-3">
+              <label for="remainingLoanInterest" class="form-label">
+                Remaining Loan
+              </label>
+              <p id="remainingLoanInterest"></p>
+          </div>
+      
+          <div class="mb-3" style="display:none;" id="monthlyPaymentDiv">
+              <label for="monthlyPayment" class="form-label">
+                Monthly Payment
+              </label>
+              <p id="monthlyPaymentInterest"></p>
+          </div>
+      </div>
+
+      <!-- Amortization Table -->
+      <div id="amortizationTableDiv" style="display:none;">
+        <h4>Amortization Table</h4>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Payment</th>
+              <th>Principal</th>
+              <th>Interest</th>
+              <th>Balance</th>
+            </tr>
+          </thead>
+          <tbody id="amortizationTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Submit Payment Plan</button>
+    <button type="button" class="btn btn-secondary" id="printOfferBtn"
+            data-category="{{ asset.category if asset else '' }}"
+            data-sub-category="{{ asset.sub_category if asset else '' }}"
+            data-sub-sub-category="{{ asset.sub_sub_category if asset else '' }}"
+            data-address="{{ asset.address if asset else '' }}"
+            data-area="{{ asset.area if asset else '' }}"
+            data-price-per-meter="{{ asset.price_per_meter if asset else '' }}"
+            data-interest-rate="{{ asset.interest_rate if asset else '' }}">
+      Print Offer
+    </button>
+  </form>
+</div>
+
+<!-- Modal for Print Offer -->
+<div class="modal fade" id="printOfferModal" tabindex="-1" aria-labelledby="printOfferModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="printOfferModalLabel">
+          <img src="/static/img/logo.png" alt="Company Logo" class="img-fluid" style="max-height: 50px;">
+          <span style="padding-left: 10px;">Payment Offer</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" style="background-color: #f9f9f9; padding: 20px;">
+        <h4 style="text-align: center; font-size: 24px; color: #333; font-weight: bold;">Payment Plan Offer</h4>
+        <p style="font-size: 16px; color: #333; text-align: center;">
+          <strong>Thank you for considering our offer! Below are the details of the payment plan for the selected asset.</strong>
+        </p>
+
+        <!-- Asset Information Card -->
+        <div class="card">
+          <div class="card-body">
+            <h5>
+              <i class="fas fa-cogs"></i> Asset Details
+            </h5>
+            <div>
+              <div><strong>Proyecto:</strong> <span id="modalCategory"></span></div>
+              <div><strong>Manzana:</strong> <span id="modalSubCategory"></span></div>
+              <div><strong>Calle:</strong> <span id="modalSubSubCategory"></span></div>
+              <div><strong>No.:</strong> <span id="modalAddress"></span></div>
+              <div><strong>Area (m²):</strong> <span id="modalArea"></span></div>
+              <div><strong>Precio Por Metro:</strong> $<span id="modalPricePerMeter"></span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Payment Plan Card -->
+        <div class="card">
+          <div class="card-body">
+            <h5>
+              <i class="fas fa-credit-card"></i> Payment Plan
+            </h5>
+            <div>
+              <div><strong>Interest Option:</strong> <span id="modalInterestOption"></span></div>
+              <div><strong>Interest Rate:</strong> <span id="modalInterestRate"></span>%</div>
+              <div><strong>Initial Payment:</strong> $<span id="modalInitialPayment"></span></div>
+              <div><strong>Remaining Loan:</strong> $<span id="modalRemainingLoan"></span></div>
+              <div><strong>Monthly Payment:</strong> $<span id="modalMonthlyPayment"></span></div>
+              <div><strong>Number of Months:</strong> <span id="modalOfferMonths"></span> months</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Closing Text -->
+        <div style="font-size: 16px; color: #333; text-align: center;">
+          <p>
+            <strong>We hope you find this payment plan suitable for your needs.</strong><br>
+            Please reach out to us for any further questions or adjustments.
+          </p>
+          <p>
+            <strong>Company ANC INC</strong><br>
+            <span style="font-size: 14px;">For any inquiries, contact us at com@profitbuilderai.com</span>
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print Offer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% raw %}
+<script>
+/* ---------------------------------------------------------------
+   GLOBAL helpers / single-run bindings
+---------------------------------------------------------------- */
+let assetData = null;          // will hold the currently-loaded asset
+const $            = id => document.getElementById(id);
+const userSelect   = $('userSelect');
+const assetHidden  = $('assetIdHidden');
+const interestSel  = $('interestType');
+
+// right after you cache `assetHidden`…
+const form = document.getElementById('paymentPlanForm');
+if (!form.querySelector('[name="asset_id"]')) {
+  form.appendChild(assetHidden.cloneNode());   // inject inside form
+}
+
+/* ---------- toggle which inputs are required / visible -------- */
+function toggleRequiredFields(mode) {
+  const free  = $('interestFreeFields');
+  const intr  = $('interestFieldsDiv');
+
+  if (mode === 'interest') {
+    free .style.display = 'none';
+    intr .style.display = 'block';
+
+    $('offerMonths')           .removeAttribute('required');
+    $('initialPayment')        .removeAttribute('required');
+    $('numberOfMonths')        .setAttribute ('required','true');
+    $('initialPaymentInterest').setAttribute ('required','true');
+  } else {
+    intr .style.display = 'none';
+    free .style.display = 'block';
+
+    $('numberOfMonths')        .removeAttribute('required');
+    $('initialPaymentInterest').removeAttribute('required');
+    $('offerMonths')           .setAttribute ('required','true');
+    $('initialPayment')        .setAttribute ('required','true');
+  }
+}
+
+/* ---------- calculation helpers ------------------------------- */
+function recalcInterestFree() {
+  if (!assetData) return;
+  const init   = parseFloat($('initialPayment').value) || 0;
+  const months = parseInt  ($('offerMonths').value)    || 0;
+
+  const total   = assetData.area * assetData.price_per_meter;
+  const remain  = Math.max(total - init, 0);
+  $('remainingLoan').innerText  = `$${remain.toFixed(2)}`;
+
+  $('monthlyPayment').innerText =
+        months > 0 ? `$${(remain / months).toFixed(2)}` : '$0.00';
+}
+
+function recalcInterest() {
+  if (!assetData) return;
+  const init   = parseFloat($('initialPaymentInterest').value) || 0;
+  const months = parseInt  ($('numberOfMonths').value)         || 0;
+
+  const total   = assetData.area * assetData.price_per_meter;
+  const remain  = Math.max(total - init, 0);
+  $('remainingLoanInterest').innerText = `$${remain.toFixed(2)}`;
+
+  if (months > 0 && remain > 0) {
+    const r  = (assetData.interest_rate / 100) / 12;
+    const mp = (remain * r) / (1 - Math.pow(1 + r, -months));
+    $('monthlyPaymentInterest').innerText = `$${mp.toFixed(2)}`;
+    $('monthlyPaymentDiv').style.display  = 'block';
+  } else {
+    $('monthlyPaymentInterest').innerText = '$0.00';
+    $('monthlyPaymentDiv')   .style.display = 'none';
+  }
+}
+
+/* ---------- populate the asset section ------------------------ */
+function populateAssetBlock(data) {
+  assetData = data;                      // cache for calculators
+
+  $('assetInfo').innerHTML = `
+      <ul>
+        <li><strong>Category:</strong> ${data.category}</li>
+        <li><strong>Sub Category:</strong> ${data.sub_category}</li>
+        <li><strong>Sub Sub Category:</strong> ${data.sub_sub_category}</li>
+        <li><strong>Address:</strong> ${data.address}</li>
+        <li><strong>Area (m²):</strong> ${data.area}</li>
+        <li><strong>Price per meter:</strong> $${data.price_per_meter}</li>
+      </ul>`;
+  $('assetDetails').style.display = 'block';
+
+  /* decide which interest mode is default for this asset */
+  if (data.interest_free_offer) {
+    interestSel.value          = 'interest_free';
+    $('offerMonths').value     = data.offer_months || 0;
+  } else {
+    interestSel.value          = 'interest';
+  }
+  toggleRequiredFields(interestSel.value);
+
+  $('interestRate').value      = `${data.interest_rate}%`;
+  assetHidden.value            = data.asset_id;          // <form> POST
+
+  /* initial calculations */
+  if (interestSel.value === 'interest_free') {
+    recalcInterestFree();
+  } else {
+    recalcInterest();
+  }
+}
+
+/* ---------- wire up once-only listeners ----------------------- */
+document.addEventListener('DOMContentLoaded', () => {
+  /* 1) page arrived with ?asset_id=###  ------------------------ */
+  const params = new URLSearchParams(location.search);
+  const aid    = params.get('asset_id');
+  if (aid) {
+    fetch(`/payment_plan/asset_data/${aid}`)
+      .then(r => r.json()).then(populateInitialFromAsset)
+      .catch(e => console.error('asset_data fetch failed', e));
+  }
+
+  /* 2) user-dropdown change  ----------------------------------- */
+  userSelect.addEventListener('change', () => {
+    const uid = userSelect.value;
+    if (!uid) { $('assetDetails').style.display = 'none'; return; }
+
+    fetch(`/payment_plan/data/${uid}`)
+      .then(r => r.json())
+      .then(resp => {
+        if (resp.error) {
+          $('assetInfo').innerHTML = `<p class="text-danger">${resp.error}</p>`;
+          $('assetDetails').style.display = 'block';
+        } else {
+          populateAssetBlock(resp);
+          /* pre-select correct asset id for POST (if backend
+             includes asset_id in this response) */
+          if (resp.asset_id) assetHidden.value = resp.asset_id;
+        }
+      })
+      .catch(e => console.error('user→asset fetch failed', e));
+  });
+
+  /* 3) interest-type toggle  ---------------------------------- */
+  interestSel.addEventListener('change', () => {
+    toggleRequiredFields(interestSel.value);
+    if (interestSel.value === 'interest_free')
+         recalcInterestFree();
+    else recalcInterest();
+  });
+
+  /* 4) input listeners for live maths ------------------------- */
+  $('initialPayment')       .addEventListener('input', recalcInterestFree);
+  $('offerMonths')          .addEventListener('input', recalcInterestFree);
+
+  $('initialPaymentInterest').addEventListener('input', recalcInterest);
+  $('numberOfMonths')       .addEventListener('input', recalcInterest);
+});
+
+/* helper: after /asset_data fetch ------------------------------ */
+function populateInitialFromAsset(data) {
+  /* select owner in dropdown */
+  selectUser(data.owner_id);
+  populateAssetBlock(data);
+}
+
+/* existing utilities ------------------------------------------ */
+function selectUser(uid) {
+  userSelect.value = uid;
+  userSelect.dispatchEvent(new Event('change'));
+}
+
+/* amortisation helpers reused in print-offer ------------------ */
+function calculateMonthlyPayment(rate, months, principal) {
+  const m = rate / 12;
+  return (principal * m) / (1 - Math.pow(1 + m, -months));
+}
+
+/* --------------- PRINT-OFFER modal fill-in -------------------- */
+$('printOfferBtn').addEventListener('click', () => {
+  if (!assetData) return;
+
+  /* asset bits */
+  $('modalCategory')      .textContent = assetData.category;
+  $('modalSubCategory')   .textContent = assetData.sub_category;
+  $('modalSubSubCategory').textContent = assetData.sub_sub_category;
+  $('modalAddress')       .textContent = assetData.address;
+  $('modalArea')          .textContent = assetData.area;
+  $('modalPricePerMeter') .textContent = assetData.price_per_meter;
+
+  /* payment bits */
+  const mode = interestSel.value;
+  let init = 0, remain = 0, mp = 0, months = 0;
+
+  if (mode === 'interest_free') {
+    init   = parseFloat($('initialPayment').value) || 0;
+    remain = parseFloat($('remainingLoan').innerText .replace('$','')) || 0;
+    mp     = parseFloat($('monthlyPayment').innerText.replace('$','')) || 0;
+    months = parseInt  ($('offerMonths').value) || 0;
+  } else {
+    init   = parseFloat($('initialPaymentInterest').value) || 0;
+    remain = parseFloat($('remainingLoanInterest').innerText.replace('$',''))||0;
+    mp     = parseFloat($('monthlyPaymentInterest').innerText.replace('$',''))||0;
+    months = parseInt  ($('numberOfMonths').value) || 0;
+  }
+
+  $('modalInterestOption').textContent =
+        mode === 'interest_free' ? 'Interest-Free' : 'Interest';
+  $('modalInterestRate') .textContent =
+        mode === 'interest_free' ? 'No Interest' : assetData.interest_rate;
+  $('modalInitialPayment').textContent = init   .toFixed(2);
+  $('modalRemainingLoan') .textContent = remain .toFixed(2);
+  $('modalMonthlyPayment').textContent = mp     .toFixed(2);
+  $('modalOfferMonths')   .textContent = months;
+
+  new bootstrap.Modal($('printOfferModal')).show();
+});
+</script>
+
+
+
+{% endraw %}
+{% endblock %}

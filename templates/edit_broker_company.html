@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block head_extra %}
+  <meta charset="UTF-8">
+{% endblock %}
+{% block content %}
+<div class="container mt-5">
+  <h3>Edit Broker Company</h3>
+  <form method="POST" action="{{ url_for('edit_broker_company', company_id=company.id) }}">
+    <div class="mb-3">
+      <label for="company_name" class="form-label">Company Name</label>
+      <input type="text" class="form-control" id="company_name" name="company_name" value="{{ company.company_name }}" required>
+    </div>
+    <div class="mb-3">
+      <label for="company_tax_id" class="form-label">Tax ID</label>
+      <input type="text" class="form-control" id="company_tax_id" name="company_tax_id" value="{{ company.company_tax_id }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_reg_number" class="form-label">Registration Number</label>
+      <input type="text" class="form-control" id="company_reg_number" name="company_reg_number" value="{{ company.company_reg_number }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_phone" class="form-label">Phone</label>
+      <input type="text" class="form-control" id="company_phone" name="company_phone" value="{{ company.company_phone }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_address" class="form-label">Address</label>
+      <input type="text" class="form-control" id="company_address" name="company_address" value="{{ company.company_address }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_city" class="form-label">City</label>
+      <input type="text" class="form-control" id="company_city" name="company_city" value="{{ company.company_city }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_state" class="form-label">State</label>
+      <input type="text" class="form-control" id="company_state" name="company_state" value="{{ company.company_state }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_zip" class="form-label">ZIP/Postal Code</label>
+      <input type="text" class="form-control" id="company_zip" name="company_zip" value="{{ company.company_zip }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_country" class="form-label">Country</label>
+      <input type="text" class="form-control" id="company_country" name="company_country" value="{{ company.company_country }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_email" class="form-label">Email</label>
+      <input type="email" class="form-control" id="company_email" name="company_email" value="{{ company.company_email }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_contact_name" class="form-label">Contact Name</label>
+      <input type="text" class="form-control" id="company_contact_name" name="company_contact_name" value="{{ company.company_contact_name }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_contact_phone" class="form-label">Contact Phone</label>
+      <input type="text" class="form-control" id="company_contact_phone" name="company_contact_phone" value="{{ company.company_contact_phone }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_contact_mobile" class="form-label">Contact Mobile</label>
+      <input type="text" class="form-control" id="company_contact_mobile" name="company_contact_mobile" value="{{ company.company_contact_mobile }}">
+    </div>
+    <div class="mb-3">
+      <label for="company_contact_email" class="form-label">Contact Email</label>
+      <input type="email" class="form-control" id="company_contact_email" name="company_contact_email" value="{{ company.company_contact_email }}">
+    </div>
+    <div class="mb-3">
+      <label for="commission_rate" class="form-label">Commission Rate (%)</label>
+      <input type="number" step="0.01" class="form-control" id="commission_rate" name="commission_rate" value="{{ company.commission_rate }}">
+    </div>
+    <div class="mb-3">
+      <label for="assets_to_increase" class="form-label">Assets to Increase</label>
+      <input type="number" class="form-control" id="assets_to_increase" name="assets_to_increase" value="{{ company.assets_to_increase }}">
+    </div>
+    <div class="mb-3">
+      <label for="commission_rate_after_increase" class="form-label">Commission Rate After Increase (%)</label>
+      <input type="number" step="0.01" class="form-control" id="commission_rate_after_increase" name="commission_rate_after_increase" value="{{ company.commission_rate_after_increase }}">
+    </div>
+    <button type="submit" class="btn btn-success">Save Changes</button>
+    <a href="{{ url_for('system_users_list') }}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

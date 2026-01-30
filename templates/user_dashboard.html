@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Panel de Usuario - Farallon Punta Cana</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
+
+<style>
+body{background:#f8f9fa;font-family:"Segoe UI",Tahoma,Verdana,sans-serif;color:#333}
+.top-bar{background:#133a55;padding:15px 30px;color:#fff;display:flex;align-items:center}
+.top-bar img{height:50px;margin-right:20px}
+.logout-icon{margin-left:auto;font-size:1.5rem}
+.sidebar{background:#fff;padding:20px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.1);margin-bottom:30px}
+.sidebar button,.sidebar a{margin-bottom:10px;width:100%}
+.card{border:none;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.12);margin-bottom:30px}
+.card-header{background:#133a55;color:#fff;font-size:1.2rem;text-align:center;border-top-left-radius:12px;border-top-right-radius:12px;padding:12px}
+.section-title{font-size:1.15rem;color:#133a55;margin-bottom:12px;font-weight:600}
+.payments-section{border:2px solid #0d6efd;border-radius:12px;padding:20px;background:#fff;margin-bottom:30px}
+.warning{background:#ffc107;color:#333;padding:10px;border-radius:8px;font-weight:bold;text-align:center;margin-bottom:20px}
+.collapse-row{cursor:pointer}
+.fee-row{display:none;background:#ffe6e6;font-style:italic}
+.late-row{background:#f8d7da}
+#rdPreview{display:none;margin-top:.25rem;font-size:.9rem}
+
+#memoModal .modal-content      { border:0; border-radius:1rem; box-shadow:0 0.5rem 1.5rem rgba(0,0,0,.25); }
+#memoModal .modal-header       { background:#c82333; color:#fff; border-top-left-radius:1rem; border-top-right-radius:1rem; }
+#memoModal .modal-header i     { font-size:1.2rem; }
+#memoModal .modal-body         { font-family:"Helvetica Neue",Arial,Helvetica,sans-serif; }
+#memoModal .note-box           { min-height:6rem; white-space:pre-wrap; }
+#memoModal .modal-footer span  { font-size:.8rem; color:#6c757d; }
+
+/* Red late banner */
+.late-alert {
+  background:#dc3545;
+  color:#fff;
+  padding:10px 12px;
+  border-radius:10px;
+  font-weight:700;
+  text-align:center;
+  margin-bottom:20px;
+}
+
+/* Big cintillo for separated / loan not issued */
+.cintillo {
+  background:#212529;
+  color:#fff;
+  padding:12px 16px;
+  border-radius:10px;
+  font-weight:800;
+  text-align:center;
+  letter-spacing:.5px;
+  margin-bottom:20px;
+}
+</style>
+</head>
+<body>
+
+<!-- ================= TOP BAR ================= -->
+<div class="top-bar">
+  <img src="https://login.farallonpc.com/static/img/logo.png" alt="Farallon Punta Cana">
+  <a href="/logout" class="logout-icon text-white text-decoration-none" title="Cerrar sesion">
+    <i class="bi bi-box-arrow-right"></i>
+  </a>
+</div>
+
+<div class="container mt-4">
+  <div class="row">
+
+    <!-- ============ SIDE BAR ============ -->
+    <div class="col-md-3">
+      <div class="sidebar">
+        <button class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#ticketsModal">Tickets</button>
+        <a href="https://login.farallonpc.com/kyc?user_id={{ user.id }}" target="_blank" class="btn btn-warning">Mis Datos</a>
+        <a href="{{ user.kyc_url }}" target="_blank" class="btn btn-success">Mi Formulario Firmado</a>
+      </div>
+    </div>
+
+    <!-- ============ MAIN COL ============ -->
+    <div class="col-md-9">
+
+      <!-- ---------- USER CARD ---------- -->
+      <div class="card mb-4">
+        <div class="card-header">Bienvenido de nuevo, {{ user.name }} {{ user.last_name }}</div>
+        <div class="card-body">
+          <div class="row g-4">
+            <div class="col-md-6">
+              <h5 class="section-title">Informacion del Usuario</h5>
+              <table class="table table-sm table-bordered">
+                <tr><th>ID</th><td>{{ user.id }}</td></tr>
+                <tr><th>Correo</th><td>{{ user.email }}</td></tr>
+                <tr><th>Telefono</th><td>{{ user.phone }}</td></tr>
+                <tr><th>Movil</th><td>{{ user.mobile }}</td></tr>
+              </table>
+            </div>
+            <div class="col-md-6">
+              <h5 class="section-title">Direccion</h5>
+              <table class="table table-sm table-bordered">
+                <tr><th>Cedula</th><td>{{ user.id_number }}</td></tr>
+                <tr><th>Direccion</th><td>{{ user.address }}</td></tr>
+                <tr><th>Ciudad</th><td>{{ user.city }}</td></tr>
+                <tr><th>Provincia</th><td>{{ user.province_state }}</td></tr>
+                <tr><th>C Postal</th><td>{{ user.zip_postal }}</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- ASSETS ACCORDION ---------- -->
+      <div class="accordion" id="assetAccordion">
+      {% for info in assets_info %}
+        {% set a = info.asset %}
+        {% set processed_payments = info.processed_payments %}
+        {% set has_soa = processed_payments and processed_payments|length > 0 %}
+        <div class="accordion-item mb-4">
+          <h2 class="accordion-header" id="head{{ a.id }}">
+            <button class="accordion-button collapsed" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#body{{ a.id }}">
+              Unidad {{ a.id }} - {{ a.sub_category }} / {{ a.sub_sub_category }} {{ a.address }} - Haz Click Aqui Para Ver Detalles
+            </button>
+          </h2>
+
+          <div id="body{{ a.id }}" class="accordion-collapse collapse"
+               data-bs-parent="#assetAccordion">
+            <div class="accordion-body">
+
+              {% if info.warning %}
+                <div class="warning">{{ info.warning }}</div>
+              {% endif %}
+
+              {# Late banner ONLY if there is SOA and any Late payment #}
+              {% if has_soa %}
+                {% set ns = namespace(overdue_date=None) %}
+                {% for p in processed_payments %}
+                  {% if (not ns.overdue_date) and (p.status_flag == 'Late') and p.due_payment_date %}
+                    {% set ns.overdue_date = p.due_payment_date %}
+                  {% endif %}
+                {% endfor %}
+                {% if ns.overdue_date %}
+                  <div class="late-alert">Your payment dated {{ ns.overdue_date }} is late.</div>
+                {% endif %}
+              {% else %}
+                <div class="cintillo">SEPARATED - LOAN NOT ISSUED</div>
+              {% endif %}
+
+              <!-- ----- ASSET INFO CARD ----- -->
+              <div class="card mb-4">
+                <div class="card-header">Informacion del Activo</div>
+                <div class="card-body p-0">
+                  <table class="table table-sm table-bordered mb-0">
+                    <tr><th>Proyecto</th><td>{{ a.category }}</td><th>Manzana</th><td>{{ a.sub_category }}</td></tr>
+                    <tr><th>Calle</th><td>{{ a.sub_sub_category }} {{ a.address }}</td><th>Area m2</th><td>{{ a.area }}</td></tr>
+                    <tr><th>US$/m2</th><td>{{ '{:,.2f}'.format(a.price_per_meter) }}</td>
+                        <th>Valor Propiedad</th><td>US$ {{ '{:,.2f}'.format(info.property_value) }}</td></tr>
+                    <tr><th>Pago Inicial</th><td>US$ {{ '{:,.2f}'.format(info.initial_payment) }}</td>
+                        <th>Prestamo</th><td>US$ {{ '{:,.2f}'.format(info.loan_value) }}</td></tr>
+                  </table>
+                </div>
+              </div>
+
+<!-- ===== STATUS BAR ===== -->
+<div class="alert alert-secondary mb-4">
+  <div class="row text-center fw-semibold">
+    <div class="col-md-4 mb-2 mb-md-0">
+      Proximo&nbsp;Pago:<br>
+      {% if has_soa and info.next_payment %}
+        {{ info.next_payment.date }} - US$ {{ '{:,.2f}'.format(info.next_payment.amount) }}
+      {% else %}
+        -
+      {% endif %}
+    </div>
+    <div class="col-md-4 mb-2 mb-md-0">
+      Balance&nbsp;Capital:<br>
+      {% if has_soa %}
+        US$ {{ '{:,.2f}'.format(info.capital_balance) }}
+      {% else %}
+        US$ 0.00
+      {% endif %}
+    </div>
+    <div class="col-md-4">
+      Pagos&nbsp;Atrasados:<br>
+      {% if has_soa and info.late_due_amount > 0 %}
+        <span class="fw-bold text-danger">US$ {{ '{:,.2f}'.format(info.late_due_amount) }}</span>
+      {% else %}
+        Al&nbsp;corriente
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+              {# ---------- RECEIPT SUMMARY (ALWAYS show if there are receipts) ---------- #}
+              {% set all_receipts = (
+                   info.pending_receipts
+                 + info.rejected_receipts
+                 + info.approved_receipts
+                 + info.partial_receipts
+                 + info.applied_receipts
+              ) %}
+              {% if all_receipts %}
+                <div class="alert alert-info mb-4 p-3">
+                  <h6 class="mb-2">Resumen de recibos</h6>
+                  <ul class="list-unstyled mb-0">
+                    {# pending ---------------------------------------------------- #}
+                    {% for r in info.pending_receipts %}
+                      <li class="mb-1">
+                        <i class="fas fa-file-alt text-primary me-1"></i>
+                        {{ r.date }} - {{ r.currency }} {{ '{:,.2f}'.format(r.amount) }}
+                        <span class="badge bg-warning text-dark ms-2">En Revision</span>
+                        <a href="{{ r.url }}" class="ms-1"><i class="fas fa-file-download text-primary"></i></a>
+                      </li>
+                    {% endfor %}
+
+                    {# rejected ---------------------------------------------------- #}
+                    {% for r in info.rejected_receipts %}
+                      <li class="mb-1">
+                        <i class="fas fa-file-alt text-danger me-1"></i>
+                        {{ r.date }} - {{ r.currency }} {{ '{:,.2f}'.format(r.amount) }}
+                        <span class="badge bg-danger ms-2">Rechazado</span>
+                        <a href="{{ r.url }}"  class="ms-1">
+                          <i class="fas fa-file-download text-danger"></i>
+                        </a>
+                        <button class="btn btn-outline-danger btn-sm ms-2 view-memo"
+                                data-memo="{{ r.memo|default('Sin nota')|e }}">
+                          Ver&nbsp;Nota
+                        </button>
+                      </li>
+                    {% endfor %}
+
+                    {# accepted, not applied -------------------------------------- #}
+                    {% for r in info.approved_receipts %}
+                      <li class="mb-1">
+                        <i class="fas fa-file-alt text-secondary me-1"></i>
+                        {{ r.date }} - {{ r.currency }} {{ '{:,.2f}'.format(r.amount) }}
+                        <span class="badge bg-secondary ms-2">Aceptado / Sin Aplicar</span>
+                        <a href="{{ r.url }}" class="ms-1"><i class="fas fa-file-download text-secondary"></i></a>
+                      </li>
+                    {% endfor %}
+
+                    {# partial ----------------------------------------------------- #}
+                    {% for r in info.partial_receipts %}
+                      <li class="mb-1">
+                        <i class="fas fa-file-alt text-info me-1"></i>
+                        {{ r.date }} - {{ r.currency }} {{ '{:,.2f}'.format(r.amount) }}
+                        <span class="badge bg-info text-dark ms-2">Aplicado Parcialmente</span>
+                        <a href="{{ r.url }}" class="ms-1"><i class="fas fa-file-download text-info"></i></a>
+                      </li>
+                    {% endfor %}
+
+                    {# applied ----------------------------------------------------- #}
+                    {% for r in info.applied_receipts %}
+                      <li class="mb-1">
+                        <i class="fas fa-file-alt text-success me-1"></i>
+                        {{ r.date }} - {{ r.currency }} {{ '{:,.2f}'.format(r.amount) }}
+                        <span class="badge bg-success ms-2">Aplicado</span>
+                        <a href="{{ r.url }}" class="ms-1"><i class="fas fa-file-download text-success"></i></a>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+              {% endif %}
+
+              <!-- ----- PAYMENTS TABLE (ONLY if SOA) ----- -->
+              {% if has_soa %}
+              <div class="payments-section">
+                <h5 class="section-title d-flex justify-content-between align-items-center">
+                  <span>Pagos - Unidad {{ a.id }}</span>
+                  <button class="btn btn-success btn-lg apply-payment-btn"
+                          data-bs-toggle="modal" data-bs-target="#confirmPaymentModal"
+                          data-assetid="{{ a.id }}">
+                    <i class="bi bi-cash-stack me-1"></i> Subir Recibo
+                  </button>
+
+                  <!-- Download Statement -->
+                  <a href="{{ url_for('download_statement', asset_id=a.id) }}"
+                     class="btn btn-outline-primary btn-lg me-2" target="_blank"
+                     title="Descargar estado de cuenta en PDF">
+                    <i class="bi bi-file-earmark-pdf me-1"></i> DescargarPDF
+                  </a>
+
+                  {% if a.contract_url %}
+                    <a href="{{ a.contract_url }}" target="_blank"
+                       class="btn btn-info btn-lg">
+                      <i class="bi bi-file-earmark-text me-1"></i> Mi Contrato
+                    </a>
+                  {% endif %}
+                </h5>
+
+                {% set totals        = info.totals %}
+                {% set exchange_rate = info.exchange_rate %}
+                <table class="table table-bordered table-sm">
+                  <thead class="table-light">
+                    <tr>
+                      <th style="width:25px;"></th><th>#</th><th>Fecha</th>
+                      <th>Pago&nbsp;Base&nbsp;(US$)</th><th>Mora&nbsp;(US$)</th><th>Total&nbsp;(US$)</th>
+                      <th>Estado</th><th>Pagado&nbsp;(US$)</th><th>Pagado&nbsp;El</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                  {% for p in processed_payments|reverse %}
+                    {% set idx       = loop.index %}
+                    {% set base_usd  = p.due_payment_amount|float %}
+                    {% set fee_usd   = p.payment_total_due - base_usd %}
+                    {% set paid_usd  = p.applied|float %}
+                    {% set row_class = 'late-row' if p.status_flag == 'Late' else '' %}
+
+                    <tr class="collapse-row {{ row_class }}" data-target="fees{{ a.id }}{{ idx }}">
+                      <td><i class="bi bi-plus-circle toggle-icon"></i></td>
+                      <td>{{ idx }}</td>
+                      <td>{{ p.due_payment_date }}</td>
+                      <td>US$ {{ '{:,.2f}'.format(base_usd) }}</td>
+                      <td>US$ {{ '{:,.2f}'.format(fee_usd) }}</td>
+                      <td>US$ {{ '{:,.2f}'.format(p.payment_total_due) }}</td>
+                      <td>
+                        {% if p.status_flag == 'Paid' %}
+                          <span class="fw-bold text-success">Pagado</span>
+                        {% elif p.status_flag == 'Partial' %}
+                          <span class="fw-bold text-warning">Parcial</span>
+                        {% elif p.status_flag == 'Late' %}
+                          <span class="fw-bold text-danger">Atrasado</span>
+                        {% else %}
+                          <span class="fw-bold text-info">Abierto</span>
+                        {% endif %}
+                      </td>
+                      <td>US$ {{ '{:,.2f}'.format(paid_usd) }}</td>
+                      <td>{{ p.paid_on_date or '' }}</td>
+                    </tr>
+
+                    {% if p.late_fee_days %}
+                      {% for f in p.late_fee_days %}
+                        {% set fee_val = 0 if f.exempto == 'yes' else f.fee|float %}
+                        <tr class="fee-row fees{{ a.id }}{{ idx }}">
+                          <td></td>
+                          <td colspan="3" style="padding-left:2rem;">Mora {{ f.date }}</td>
+                          <td colspan="4">
+                            {% if f.exempto == 'yes' %}
+                              (exento)
+                            {% else %}
+                              US$ {{ '{:,.2f}'.format(fee_val) }}
+                            {% endif %}
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    {% endif %}
+                  {% endfor %}
+                  </tbody>
+                </table>
+              </div><!-- /payments-section -->
+              {% endif %}
+
+            </div><!-- /accordion-body -->
+          </div>
+        </div><!-- /accordion-item -->
+      {% endfor %}
+      </div><!-- /assetAccordion -->
+
+<!-- ================= MODAL: SUBIR RECIBO ================= -->
+<div class="modal fade" id="confirmPaymentModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="confirmPaymentForm" action="{{ url_for('upload_payment_receipts') }}"
+            method="POST" enctype="multipart/form-data">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title">Subir Recibo</h5>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="asset_id" value="">
+
+          <div class="mb-3">
+            <label class="form-label">Fecha del Pago</label>
+            <input type="date" name="payment_date" class="form-control" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Moneda</label>
+            <select name="currency" class="form-select">
+              <option value="USD" selected>US$</option>
+              <option value="RD">DOP$</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Monto</label>
+            <input type="number" name="amount" step="0.01" min="0" class="form-control" required>
+            <!-- live FX preview -->
+            <div id="rdPreview" class="form-text text-muted">
+              Tu recibo se recibira como <span id="rdUsdVal">US$ 0.00</span>
+              a tasa de <span id="rdRateVal">0.00</span>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Metodo de Pago</label>
+            <select name="payment_method" class="form-select" required>
+              <option value="">-- Seleccione --</option>
+              <option value="Cash">Efectivo</option>
+              <option value="Check">Cheque</option>
+              <option value="Local Wire">Transferencia Local</option>
+              <option value="International Wire">Transferencia Internacional</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Recibo (PDF/JPG/PNG)</label>
+            <input type="file" name="receipt" class="form-control"
+                   accept="image/jpeg,image/png,application/pdf" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Subir Recibo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL: MENSAJE ================= -->
+<div class="modal fade" id="messageModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-secondary text-white">
+        <h5 id="messageModalLabel" class="modal-title"></h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div id="messageModalBody" class="modal-body"></div>
+      <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== memo viewer modal ===== -->
+<div class="modal fade" id="memoModal" tabindex="-1" aria-labelledby="memoModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+      <!-- top bar -->
+      <div class="modal-header">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        <h5 class="modal-title" id="memoModalLabel">Recibo Rechazado</h5>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <!-- body -->
+      <div class="modal-body">
+
+        <p class="fw-semibold mb-2">Motivo del rechazo:</p>
+
+        <!-- the real memo text gets injected here -->
+        <div id="memoModalText" class="note-box bg-light rounded border p-3">
+          Sin nota
+        </div>
+
+        <hr class="my-4">
+
+        <p class="small mb-0">
+          Si tiene preguntas sobre este rechazo, por favor contacte a nuestro&nbsp;equipo de finanzas
+          o vuelva a subir el recibo con la informacion corregida.
+        </p>
+      </div>
+
+      <!-- footer -->
+      <div class="modal-footer justify-content-between">
+        <!-- OPTIONAL: populate this span from JS if you have the date handy -->
+        <span id="memoModalDate"> </span>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- ================= JS ================= -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  /* -------------------------------------------------------------
+     BASIC HELPERS (collapse rows, keep asset-id in hidden field)
+  ------------------------------------------------------------- */
+  const payModal  = document.getElementById("confirmPaymentModal");
+  payModal.addEventListener("show.bs.modal", e => {
+    const aid = e.relatedTarget?.dataset.assetid || "";
+    payModal.querySelector('input[name="asset_id"]').value = aid;
+  });
+
+  document.querySelectorAll(".collapse-row").forEach(tr => {
+    tr.addEventListener("click", () => {
+      const tgt  = tr.dataset.target;
+      document.querySelectorAll("." + tgt).forEach(f => {
+        f.style.display = f.style.display === "table-row" ? "none" : "table-row";
+      });
+      const ico = tr.querySelector(".toggle-icon");
+      if (ico) { ico.classList.toggle("bi-plus-circle"); ico.classList.toggle("bi-dash-circle"); }
+    });
+  });
+
+  const frm        = document.getElementById("confirmPaymentForm");
+  const currency   = frm.querySelector('[name="currency"]');
+  const amountInp  = frm.querySelector('[name="amount"]');
+  const rdWrap     = document.getElementById("rdPreview");
+  const rdUsdVal   = document.getElementById("rdUsdVal");
+  const rdRateVal  = document.getElementById("rdRateVal");
+
+  let fxCache = { rate: 0, ts: 0 };                  // cache 5 min
+
+  async function fetchFx () {
+    const now = Date.now();
+    if (now - fxCache.ts < 300_000 && fxCache.rate > 0) return fxCache.rate;
+    try {
+      const r = await fetch("/api/fx_rate");
+      const j = await r.json();
+      fxCache = { rate: +j.rate || 0, ts: now };
+      return fxCache.rate;
+    } catch { return 0; }
+  }
+
+  async function updatePreview () {
+    if (currency.value !== "RD") { rdWrap.style.display = "none"; return; }
+
+    rdWrap.style.display = "block";                 // show hint for RD
+    const amt  = parseFloat(amountInp.value) || 0;
+    const rate = await fetchFx();
+
+    if (rate > 0 && amt > 0) {
+      const usd = amt / rate;
+      rdUsdVal.textContent  = `US$ ${usd.toLocaleString("en-US", {minimumFractionDigits:2})}`;
+      rdRateVal.textContent = rate.toFixed(2);
+    } else {
+      rdUsdVal.textContent  = "US$ 0.00";
+      rdRateVal.textContent = rate > 0 ? rate.toFixed(2) : "--";
+    }
+  }
+
+  ["change","input","keyup"].forEach(e => amountInp.addEventListener(e, updatePreview));
+  currency.addEventListener("change", updatePreview);
+  payModal.addEventListener("shown.bs.modal", updatePreview);
+
+  const msgModal = new bootstrap.Modal(document.getElementById("messageModal"));
+
+  const frmSubmit = async (e) => {
+    e.preventDefault();
+
+    /* --- convert RD to USD just before sending --- */
+    if (currency.value === "RD") {
+      const rate = await fetchFx();
+      if (rate <= 0) { alert("No se pudo obtener la tasa de cambio."); return; }
+
+      const rdAmt = parseFloat(amountInp.value) || 0;
+      const usd   = (rdAmt / rate).toFixed(2);
+
+      currency.value = "USD";
+      amountInp.value = usd;
+
+      let fxInp = frm.querySelector('[name="fx_rate_used"]');
+      if (!fxInp) {
+        fxInp = document.createElement("input");
+        fxInp.type  = "hidden";
+        fxInp.name  = "fx_rate_used";
+        frm.appendChild(fxInp);
+      }
+      fxInp.value = rate.toFixed(4);
+    }
+
+    const btn = frm.querySelector('[type="submit"]');
+    btn.disabled = true;
+    fetch(frm.action, { method: "POST", body: new FormData(frm) })
+      .then(r => r.json())
+      .then(d => {
+        btn.disabled = false;
+        bootstrap.Modal.getInstance(payModal).hide();
+        document.getElementById("messageModalLabel").textContent = d.success ? "Exito" : "Error";
+        document.getElementById("messageModalBody").textContent  = d.success ? (d.message || "Pago registrado.") : (d.error || "Error.");
+        msgModal.show();
+        if (d.success) setTimeout(() => location.reload(), 2000);
+      })
+      .catch(() => { btn.disabled = false; alert("Error al subir el recibo."); });
+  };
+
+  frm.addEventListener("submit", frmSubmit);
+});
+
+document.addEventListener('click', evt => {
+  const btn = evt.target.closest('.view-memo');
+  if (!btn) return;
+
+  /* put memo text in modal and show it */
+  const memo = btn.dataset.memo || 'Sin nota';
+  document.getElementById('memoModalText').textContent = memo;
+  new bootstrap.Modal(document.getElementById('memoModal')).show();
+});
+</script>
+
+</body>
+</html>

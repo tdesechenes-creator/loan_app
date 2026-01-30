@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# venv
+venv/
+.venv/
+env/
+
+# secrets
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# celery runtime
+celerybeat-schedule
+celerybeat.pid
+
+# user uploads / documents
+uploads/
+id_documents/
+other_documents/
+
+# logs / temp
+*.log
+*.tmp
+*.mp3
+cookies.txt
+
+# db files (if any)
+*.db
+*.sqlite
+*.sqlite3

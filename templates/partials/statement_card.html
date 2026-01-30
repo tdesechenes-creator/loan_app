@@ -1,0 +1,201 @@
+{# ----------------------------------------------------------------------
+   PARTIAL - Statement PDF / Printable card - Farallon Punta Cana
+   Expects:
+       a                  - Asset SQLAlchemy object
+       info               - dict with property_value, initial_payment,
+                            loan_value, capital_balance, late_due_amount,
+                            next_payment
+       processed_payments - list[dict] (past & today only, already sorted)
+       receipts           - list[dict]          { optional }
+       generated_on       - datetime (UTC)
+   ---------------------------------------------------------------------- #}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Estado de Cuenta - Unidad {{ a.id }}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@page:first{margin:0 0 8mm 0}
+@page{margin:8mm 0 8mm 0}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  font-size:0.78rem;
+  background:#f8f9fa;color:#333;line-height:1.35;padding:5mm;
+}
+
+:root{
+  --blue1:#133a55; --blue2:#2472a0; --border:#d0d4d7;
+  --late:#f8d7da; --fee:#ffecec;
+}
+
+.text-center{text-align:center}.fw-bold{font-weight:700}
+
+.logo-bar{
+  background:linear-gradient(90deg,var(--blue1),var(--blue2));
+  padding:6mm 0 4mm 0;text-align:center;margin-bottom:5mm;
+  border-radius:0 0 12px 12px;
+}
+.logo-bar img{height:34px}
+
+.card{background:#fff;border:none;border-radius:12px;
+      box-shadow:0 3px 10px rgba(0,0,0,.10);margin-bottom:6mm}
+.card-header{
+  background:linear-gradient(90deg,var(--blue1),var(--blue2));
+  color:#fff;font-size:0.9rem;text-align:center;
+  padding:6px 8px;border-top-left-radius:12px;border-top-right-radius:12px;
+}
+.card-body{padding:0}
+
+table{width:100%;border-collapse:collapse;font-size:0.70rem}
+th,td{padding:5px 6px;border:1px solid var(--border)}
+thead th{background:#f1f3f5;font-weight:600}
+.zebra tbody tr:nth-child(odd){background:#fafbfc}
+
+.status-bar{
+  background:#e7e7e7;border:1px solid #cfcfcf;border-radius:8px;
+  margin-bottom:6mm;padding:6px
+}
+.status-col{width:33.33%;float:left;text-align:center;font-weight:600;font-size:0.72rem}
+.clearfix::after{content:"";display:block;clear:both}
+
+.late-row{background:var(--late)}
+.fee-row {background:var(--fee);font-style:italic}
+.parent-receipt{background:#e7f1ff;font-weight:600}
+
+.footer{font-size:0.65rem;text-align:center;margin-top:8mm;color:#666}
+</style>
+</head>
+<body>
+
+<!-- logo -->
+<div class="logo-bar">
+  <img src="https://login.farallonpc.com/static/img/logo.png" alt="Farallon logo">
+</div>
+
+<!-- heading -->
+<h2 class="text-center" style="margin-bottom:6mm">
+  Estado de Cuenta - Unidad {{ a.id }}<br>
+  <span style="font-weight:400">
+    Emitido el {{ generated_on.strftime('%d/%m/%Y') }}
+  </span>
+</h2>
+
+<!-- asset info (unchanged) ............................................. -->
+<div class="card">
+  <div class="card-header">Informaci&oacute;n del Activo</div>
+  <div class="card-body">
+    <table>
+      <tr><th>Proyecto</th><td>{{ a.category }}</td>
+          <th>Manzana</th><td>{{ a.sub_category }}</td></tr>
+      <tr><th>Calle / Lote</th>
+          <td>{{ a.sub_sub_category }} {{ a.address }}</td>
+          <th>&Aacute;rea&nbsp;m&sup2;</th><td>{{ a.area }}</td></tr>
+      <tr><th>US$/m&sup2;</th>
+          <td>{{ '{:,.2f}'.format(a.price_per_meter) }}</td>
+          <th>Valor Propiedad</th>
+          <td>US$ {{ '{:,.2f}'.format(info.property_value) }}</td></tr>
+      <tr><th>Pago Inicial</th>
+          <td>US$ {{ '{:,.2f}'.format(info.initial_payment) }}</td>
+          <th>Pr&eacute;stamo</th>
+          <td>US$ {{ '{:,.2f}'.format(info.loan_value) }}</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- status bar (matches dashboard calculation) ......................... -->
+<div class="status-bar clearfix">
+  <div class="status-col">
+    Pr&oacute;ximo&nbsp;Pago:<br>
+    {% if info.next_payment %}
+      {{ info.next_payment.date }} &#8211;
+      <span class="fw-bold">US$ {{ '{:,.2f}'.format(info.next_payment.amount) }}</span>
+    {% else %}-{% endif %}
+  </div>
+  <div class="status-col">
+    Balance&nbsp;Capital:<br>
+    <span class="fw-bold">
+      US$ {{ '{:,.2f}'.format(info.capital_balance) }}
+    </span>
+  </div>
+  <div class="status-col">
+    Pagos&nbsp;Atrasados:<br>
+    {% if info.late_due_amount > 0.004 %}
+      <span class="fw-bold" style="color:#dc3545">
+        US$ {{ '{:,.2f}'.format(info.late_due_amount) }}
+      </span>
+    {% else %}
+      Al&nbsp;corriente
+    {% endif %}
+  </div>
+</div>
+
+
+<!-- receipts breakdown -->
+{% if receipts %}
+<div class="card" style="padding:10px 12px">
+  <h3 style="color:var(--blue1);margin-bottom:4px">Recibos Aplicados</h3>
+
+  <table class="table-bordered table-sm">
+    <thead>
+      <tr>
+        <th rowspan="2">Recibo&nbsp;ID</th>
+        <th rowspan="2">Fecha</th>
+        <th rowspan="2">M&eacute;todo</th>
+        <th rowspan="2">Cr&eacute;dito&nbsp;(US$)</th>
+        <th colspan="5" class="text-center">Aplicado&nbsp;a&nbsp;Cuotas</th>
+      </tr>
+      <tr>
+        <th>Cuota&nbsp;#</th><th>Base</th><th>Mora</th><th>Total</th><th>Balance</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in receipts %}
+      {# parent row: the incoming payment #}
+      {% set ns = namespace(balance = r.amount) %}
+      <tr class="parent-receipt">
+        <td>{{ r.id }}</td>
+        <td>{{ r.date }}</td>
+        <td>{{ r.method }}</td>
+        <td class="fw-bold">{{ '{:,.2f}'.format(r.amount) }}</td>
+        <td colspan="5"></td>
+      </tr>
+
+      {# cuota lines with rolling balance #}
+      {% for ln in r.lines %}
+        {% set ns.balance = ns.balance - ln.total %}
+        {% set disp_bal = 0 if ns.balance|float < 0.005 else ns.balance %}
+        <tr>
+          <td></td><td></td><td></td><td></td>
+          <td>{{ ln.pno }}</td>
+          <td>{{ '{:,.2f}'.format(ln.base) }}</td>
+          <td>{{ '{:,.2f}'.format(ln.late) }}</td>
+          <td>{{ '{:,.2f}'.format(ln.total) }}</td>
+          <td>{{ '{:,.2f}'.format(disp_bal) }}</td>
+        </tr>
+      {% endfor %}
+
+      {# summary row #}
+      <tr style="background:#f1f3f5;font-weight:600">
+        <td></td><td></td><td class="text-end">Aporte&nbsp;</td>
+        <td>{{ '{:,.2f}'.format(r.amount) }}</td>
+        <td colspan="4">
+          Mora&nbsp;aplicada:&nbsp;{{ '{:,.2f}'.format(r.lines|sum(attribute='late')) }}
+          &nbsp;&nbsp;|&nbsp;&nbsp;
+          Aplicado:&nbsp;{{ '{:,.2f}'.format(r.lines|sum(attribute='total')) }}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<p class="footer">
+  Documento generado autom&aacute;ticamente&nbsp;&#8211;&nbsp;Farall&oacute;n&nbsp;Punta&nbsp;Cana
+</p>
+</body>
+</html>

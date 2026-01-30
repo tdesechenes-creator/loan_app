@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Formulario KYC - Versi&oacute;n para Firmar</title>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      color: #333;
+      margin: 0;
+      padding: 0;
+    }
+    /* Blue Top Bar with Farall&oacute;n Logo */
+    .top-bar {
+      background: #133a55;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+    }
+    .top-bar img {
+      height: 50px;
+    }
+    .container {
+      margin: 20px;
+    }
+    h1, h2 {
+      text-align: center;
+      color: #133a55;
+    }
+    h1 {
+      border-bottom: 2px solid #333;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+    .section {
+      margin-bottom: 25px;
+    }
+    .section h2 {
+      font-size: 1.4rem;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #ccc;
+      padding-bottom: 5px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+    }
+    table, th, td {
+      border: 1px solid #ccc;
+    }
+    th, td {
+      padding: 8px;
+      text-align: left;
+    }
+    th {
+      background-color: #f0f0f0;
+    }
+    .field-label {
+      width: 35%;
+      font-weight: bold;
+    }
+    .signature {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: bold;
+    }
+    .signature-line {
+      margin-top: 20px;
+      text-align: center;
+      border-top: 1px solid #333;
+      width: 300px;
+      margin-left: auto;
+      margin-right: auto;
+      padding-top: 5px;
+    }
+    .instructions {
+      margin-top: 40px;
+      padding: 20px;
+      border: 2px dashed #133a55;
+      background-color: #e9ecef;
+    }
+    .instructions h2 {
+      font-size: 1.5rem;
+      margin-bottom: 15px;
+      text-align: center;
+    }
+    .instruction-step {
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+    }
+    .instruction-step strong {
+      font-size: 1.3rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar with Farall&oacute;n Logo -->
+  <div class="top-bar">
+    <img src="https://login.farallonpc.com/static/img/logo.png" alt="Farall&oacute;n Logo">
+  </div>
+  <div class="container">
+    <h1>Formulario KYC - Versi&oacute;n para Firmar</h1>
+
+    <!-- Section 1: Informaci&oacute;n General -->
+    <div class="section">
+      <h2>1. Informaci&oacute;n General</h2>
+      <table>
+        {% if user.user_type == 'negocio' %}
+          <tr>
+            <td class="field-label">Lugar de constituci&oacute;n</td>
+            <td>{{ user.kyc_lugar_constitucion_pais_ciudadania or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Cantidad de Empleados</td>
+            <td>{{ user.kyc_cantidad_empleados or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Tiempo de Operaci&oacute;n</td>
+            <td>{{ user.kyc_tiempo_operacion or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">RNC</td>
+            <td>{{ user.kyc_rnc_cedula or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Registro Mercantil</td>
+            <td>{{ user.kyc_registro_mercantil or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Fecha de Constituci&oacute;n</td>
+            <td>{{ user.kyc_fecha_constitucion_nacimiento or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Raz&oacute;n Social</td>
+            <td>{{ user.kyc_razon_social_nombre_completo or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Nombre Comercial</td>
+            <td>{{ user.kyc_nombre_comercial or '' }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td class="field-label">Nacionalidad</td>
+            <td>{{ user.kyc_nacionalidad or user.kyc_lugar_constitucion_pais_ciudadania or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">C&eacute;dula</td>
+            <td>{{ user.kyc_rnc_cedula or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Fecha de Nacimiento</td>
+            <td>{{ user.kyc_fecha_constitucion_nacimiento or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Nombre y Apellido</td>
+            <td>{{ user.name or '' }} {{ user.last_name or '' }}</td>
+          </tr>
+        {% endif %}
+      </table>
+    </div>
+
+    <!-- Section 2: Direcci&oacute;n -->
+    <div class="section">
+      <h2>2. Direcci&oacute;n</h2>
+      <table>
+        <tr>
+          <td class="field-label">Calle</td>
+          <td>{{ user.kyc_calle or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">N&uacute;mero</td>
+          <td>{{ user.kyc_numero or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Edificio</td>
+          <td>{{ user.kyc_edificio or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Sector</td>
+          <td>{{ user.kyc_sector or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Ciudad</td>
+          <td>{{ user.kyc_ciudad or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Provincia</td>
+          <td>{{ user.kyc_provincia or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Pa&iacute;s</td>
+          <td>{{ user.kyc_pais or '' }}</td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Section 3: Informaci&oacute;n de Actividad Econ&oacute;mica -->
+    <div class="section">
+      <h2>3. Informaci&oacute;n de Actividad Econ&oacute;mica</h2>
+      <table>
+        {% if user.user_type == 'negocio' %}
+          <tr>
+            <td class="field-label">Descripci&oacute;n y Objetivo del Negocio</td>
+            <td>{{ user.kyc_descripcion_negocio or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Actividad Econ&oacute;mica</td>
+            <td>{{ user.kyc_actividad_economica_trabajo or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Sector Econ&oacute;mico</td>
+            <td>{{ user.kyc_sector_economico_posicion or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Ventas o Ingresos</td>
+            <td>{{ user.kyc_ventas_ingresos_salario or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Capital Pagado</td>
+            <td>{{ user.kyc_capital_pagado_otros_ingresos or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Total Activo</td>
+            <td>{{ user.kyc_total_activo or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Total Pasivo</td>
+            <td>{{ user.kyc_total_pasivo or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Productos o Servicios que Venden</td>
+            <td>{{ user.kyc_productos_servicios_venden or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Porcentaje Aproximado de Efectivo</td>
+            <td>{{ user.kyc_porcentaje_efectivo or '' }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td class="field-label">Empresa Donde Trabaja</td>
+            <td>{{ user.kyc_actividad_economica_trabajo or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Posici&oacute;n</td>
+            <td>{{ user.kyc_sector_economico_posicion or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Ingreso</td>
+            <td>{{ user.kyc_ventas_ingresos_salario or '' }}</td>
+          </tr>
+          <tr>
+            <td class="field-label">Ingresos adicionales</td>
+            <td>{{ user.kyc_capital_pagado_otros_ingresos or '' }}</td>
+          </tr>
+        {% endif %}
+      </table>
+    </div>
+
+    <!-- Section 4: Contacto -->
+    <div class="section">
+      <h2>4. Contacto</h2>
+      <table>
+        <tr>
+          <td class="field-label">{% if user.user_type == 'negocio' %}Tel&eacute;fono Contacto Laboral{% else %}Tel&eacute;fono Contacto{% endif %}</td>
+          <td>{{ user.kyc_telefono1 or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Extensi&oacute;n</td>
+          <td>{{ user.kyc_extension or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Correo Electr&oacute;nico</td>
+          <td>{{ user.kyc_correo_electronico or '' }}</td>
+        </tr>
+        {% if user.user_type == 'negocio' %}
+        <tr>
+          <td class="field-label">P&aacute;gina Web</td>
+          <td>{{ user.kyc_pagina_web or '' }}</td>
+        </tr>
+        {% endif %}
+      </table>
+    </div>
+
+    <!-- Section 5: Proveedores / Referencias -->
+    <div class="section">
+      <h2>5. {% if user.user_type == 'negocio' %}Principales Proveedores{% else %}Referencias Personales{% endif %} (3 entradas)</h2>
+      {% for i in range(3) %}
+        <table>
+          <tr>
+            <th colspan="2">Entrada {{ i+1 }}</th>
+          </tr>
+          <tr>
+            <td class="field-label">Nombre</td>
+            <td>
+              {% if user.kyc_proveedores_referencias and user.kyc_proveedores_referencias|length > i %}
+                {{ user.kyc_proveedores_referencias[i]['nombre'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">No. Identificaci&oacute;n</td>
+            <td>
+              {% if user.kyc_proveedores_referencias and user.kyc_proveedores_referencias|length > i %}
+                {{ user.kyc_proveedores_referencias[i]['identificacion'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Tel&eacute;fono</td>
+            <td>
+              {% if user.kyc_proveedores_referencias and user.kyc_proveedores_referencias|length > i %}
+                {{ user.kyc_proveedores_referencias[i]['telefono'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">{% if user.user_type == 'negocio' %}Productos o servicios que venden{% else %}V&iacute;nculo{% endif %}</td>
+            <td>
+              {% if user.kyc_proveedores_referencias and user.kyc_proveedores_referencias|length > i %}
+                {{ user.kyc_proveedores_referencias[i]['productosServiciosVinculo'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+        </table>
+        <br>
+      {% endfor %}
+    </div>
+
+    <!-- Section 6: Beneficiario Final (Solo Negocio) -->
+    {% if user.user_type == 'negocio' %}
+    <div class="section">
+      <h2>6. Beneficiario Final</h2>
+      <table>
+        <tr>
+          <td class="field-label">Nombre Completo</td>
+          <td>{{ user.kyc_beneficiarioFinal_nombreCompleto or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Ocupaci&oacute;n</td>
+          <td>{{ user.kyc_beneficiarioFinal_ocupacion or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">No. Identificaci&oacute;n</td>
+          <td>{{ user.kyc_beneficiarioFinal_identificacion or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Fecha de Nacimiento</td>
+          <td>{{ user.kyc_beneficiarioFinal_fechaNacimiento or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Nacionalidad</td>
+          <td>{{ user.kyc_beneficiarioFinal_nacionalidad or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Tel&eacute;fono</td>
+          <td>{{ user.kyc_beneficiarioFinal_telefono or '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Direcci&oacute;n</td>
+          <td>{{ user.kyc_beneficiarioFinal_direccion or '' }}</td>
+        </tr>
+      </table>
+    </div>
+    {% endif %}
+
+    <!-- Section 7: Declaraciones -->
+    <div class="section">
+      <h2>7. Declaraciones</h2>
+      <table>
+        <tr>
+          <td class="field-label">Investigaciones Il&iacute;citas</td>
+          <td>{{ user.kyc_declaraciones.get("investigaciones_ilicitas", "") if user.kyc_declaraciones else '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Explicaci&oacute;n</td>
+          <td>{{ user.kyc_declaraciones.get("explicacion_investigaciones", "") if user.kyc_declaraciones else '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">PEP</td>
+          <td>{{ user.kyc_declaraciones.get("pep", "") if user.kyc_declaraciones else '' }}</td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Section 8: Accionistas / Propietarios (Solo Negocio) -->
+    {% if user.user_type == 'negocio' %}
+    <div class="section">
+      <h2>8. Accionistas / Propietarios (Hasta 5)</h2>
+      {% for i in range(5) %}
+        <table>
+          <tr>
+            <th colspan="2">Accionista/Propietario {{ i+1 }}</th>
+          </tr>
+          <tr>
+            <td class="field-label">Nombre</td>
+            <td>
+              {% if user.kyc_accProp and user.kyc_accProp|length > i %}
+                {{ user.kyc_accProp[i]['nombre'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">No. Identificaci&oacute;n</td>
+            <td>
+              {% if user.kyc_accProp and user.kyc_accProp|length > i %}
+                {{ user.kyc_accProp[i]['identificacion'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Fecha de Nacimiento</td>
+            <td>
+              {% if user.kyc_accProp and user.kyc_accProp|length > i %}
+                {{ user.kyc_accProp[i]['fechaNacimiento'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Nacionalidad</td>
+            <td>
+              {% if user.kyc_accProp and user.kyc_accProp|length > i %}
+                {{ user.kyc_accProp[i]['nacionalidad'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">% de Acciones</td>
+            <td>
+              {% if user.kyc_accProp and user.kyc_accProp|length > i %}
+                {{ user.kyc_accProp[i]['porcentajeAcciones'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Direcci&oacute;n</td>
+            <td>
+              {% if user.kyc_accProp and user.kyc_accProp|length > i %}
+                {{ user.kyc_accProp[i]['direccion'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+        </table>
+        <br>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Section 9: Directores (Solo Negocio) -->
+    {% if user.user_type == 'negocio' %}
+    <div class="section">
+      <h2>9. Directores</h2>
+      {% for i in range(2) %}
+        <table>
+          <tr>
+            <th colspan="2">Director {{ i+1 }}</th>
+          </tr>
+          <tr>
+            <td class="field-label">Nombre y Apellido</td>
+            <td>
+              {% if user.kyc_directores and user.kyc_directores|length > i %}
+                {{ user.kyc_directores[i]['nombreApellido'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">No. Identificaci&oacute;n</td>
+            <td>
+              {% if user.kyc_directores and user.kyc_directores|length > i %}
+                {{ user.kyc_directores[i]['identificacion'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Cargo que Ocupa</td>
+            <td>
+              {% if user.kyc_directores and user.kyc_directores|length > i %}
+                {{ user.kyc_directores[i]['cargo'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Tel&eacute;fono</td>
+            <td>
+              {% if user.kyc_directores and user.kyc_directores|length > i %}
+                {{ user.kyc_directores[i]['telefono'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Direcci&oacute;n</td>
+            <td>
+              {% if user.kyc_directores and user.kyc_directores|length > i %}
+                {{ user.kyc_directores[i]['direccion'] }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+        </table>
+        <br>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Section 10: Intermediario de Operaciones (Opcional) -->
+    <div class="section">
+      <h2>10. Intermediario de Operaciones (Opcional)</h2>
+      <table>
+        <tr>
+          <td class="field-label">Nombre</td>
+          <td>{{ user.kyc_intermediario_operaciones.get('nombre', '') if user.kyc_intermediario_operaciones else '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">No. Identificaci&oacute;n</td>
+          <td>{{ user.kyc_intermediario_operaciones.get('identificacion', '') if user.kyc_intermediario_operaciones else '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Puesto que Desempe&ntilde;a</td>
+          <td>{{ user.kyc_intermediario_operaciones.get('puesto', '') if user.kyc_intermediario_operaciones else '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Fecha de Nacimiento</td>
+          <td>{{ user.kyc_intermediario_operaciones.get('fecha_nacimiento', '') if user.kyc_intermediario_operaciones else '' }}</td>
+        </tr>
+        <tr>
+          <td class="field-label">Nacionalidad</td>
+          <td>{{ user.kyc_intermediario_operaciones.get('nacionalidad', '') if user.kyc_intermediario_operaciones else '' }}</td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Section 11: Referencias Bancarias (2 Bancos) -->
+    <div class="section">
+      <h2>11. Referencias Bancarias (2 Bancos)</h2>
+      {% for i in range(2) %}
+        <table>
+          <tr>
+            <th colspan="2">Banco {{ i+1 }}</th>
+          </tr>
+          <tr>
+            <td class="field-label">Nombre del Banco</td>
+            <td>
+              {% if user.kyc_referencias_bancarias and user.kyc_referencias_bancarias|length > i %}
+                {{ user.kyc_referencias_bancarias[i].get('nombre_banco', '') }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Moneda</td>
+            <td>
+              {% if user.kyc_referencias_bancarias and user.kyc_referencias_bancarias|length > i %}
+                {{ user.kyc_referencias_bancarias[i].get('moneda', '') }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Tipo de Cuenta</td>
+            <td>
+              {% if user.kyc_referencias_bancarias and user.kyc_referencias_bancarias|length > i %}
+                {{ user.kyc_referencias_bancarias[i].get('tipo_cuenta', '') }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">No. de Cuenta</td>
+            <td>
+              {% if user.kyc_referencias_bancarias and user.kyc_referencias_bancarias|length > i %}
+                {{ user.kyc_referencias_bancarias[i].get('numero_cuenta', '') }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Prop&oacute;sito de la Cuenta</td>
+            <td>
+              {% if user.kyc_referencias_bancarias and user.kyc_referencias_bancarias|length > i %}
+                {{ user.kyc_referencias_bancarias[i].get('proposito_cuenta', '') }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Nombre del Oficial de Cuenta</td>
+            <td>
+              {% if user.kyc_referencias_bancarias and user.kyc_referencias_bancarias|length > i %}
+                {{ user.kyc_referencias_bancarias[i].get('oficial_cuenta', '') }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="field-label">Tel&eacute;fono</td>
+            <td>
+              {% if user.kyc_referencias_bancarias and user.kyc_referencias_bancarias|length > i %}
+                {{ user.kyc_referencias_bancarias[i].get('telefono', '') }}
+              {% else %}
+                --
+              {% endif %}
+            </td>
+          </tr>
+        </table>
+        <br>
+      {% endfor %}
+    </div>
+
+    <!-- Section 12: Documentos Requeridos -->
+    <div class="section">
+      <h2>12. He cargado los siguientes documentos al portal de Farall&oacute;n:</h2>
+      <table>
+        <tr>
+          <td class="field-label">C&eacute;dula</td>
+          <td>
+            {% if user.copy_of_id and user.copy_of_id.get('mi_cedula') %}
+              {{ user.copy_of_id['mi_cedula'].split('/')[-1] }}
+            {% else %}
+              No disponible
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td class="field-label">C&eacute;dula Intermediario</td>
+          <td>
+            {% if user.copy_of_id and user.copy_of_id.get('cedula_intermediario') %}
+              {{ user.copy_of_id['cedula_intermediario'].split('/')[-1] }}
+            {% else %}
+              No disponible
+            {% endif %}
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Section 13: Autorizaci&oacute;n y Firma -->
+    <div class="section">
+      <h2>13. Autorizaci&oacute;n y Firma</h2>
+      <p>
+        Autorizo a Farall&oacute;n a consultar mi historial crediticio y a obtener la informaci&oacute;n necesaria de terceras partes, en conformidad con las normativas vigentes en la Rep&uacute;blica Dominicana.
+      </p>
+      <p>
+        Declaro que la informaci&oacute;n presentada en este formulario es veraz y completa. Comprendo que la verificaci&oacute;n de mi historial crediticio forma parte del proceso de evaluaci&oacute;n para la aprobaci&oacute;n de mi financiamiento.
+      </p>
+      <div class="signature">
+        Firma:
+        <div class="signature-line">
+          _____________________________
+        </div>
+        <div>
+          {% if user.user_type == 'negocio' %}
+            {{ user.kyc_razon_social_nombre_completo or '' }}
+          {% else %}
+            {{ user.name or '' }} {{ user.last_name or '' }}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
